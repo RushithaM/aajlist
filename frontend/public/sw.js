@@ -50,7 +50,7 @@ async function fromCache(request) {
 self.addEventListener('push', (event) => {
   const data = event.data?.json() ?? {};
   event.waitUntil(self.registration.showNotification(data.title ?? 'Task reminder', {
-    body: data.body, icon: '/icon-192.png', tag: data.url, data: { url: data.url ?? '/' },
+    body: data.body, icon: '/leaf-192.png', tag: data.url, data: { url: data.url ?? '/' },
   }));
 });
 
