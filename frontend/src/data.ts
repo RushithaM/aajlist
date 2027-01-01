@@ -1,7 +1,8 @@
 import { QueryCache, QueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api, ApiError, type List, type Stat, type Task, type TaskInput, type User } from './api';
 import { today } from './dates';
+import { saved } from './device';
 import { toast } from './ui';
 
 const signedOut = (err: unknown) => err instanceof ApiError && err.status === 401;
@@ -14,8 +15,13 @@ export const client: QueryClient = new QueryClient({
   },
 });
 
+/** Only a hint for what to show first. The server decides who is logged in. */
+export const rememberSession = (on: boolean) => (on ? saved.set('signed-in', '1') : saved.remove('signed-in'));
+export const wasSignedIn = () => saved.get('signed-in') === '1';
+
 /** Switches person, and forgets everything loaded for the one before. */
 export function setSession(me: User | null) {
+  rememberSession(!!me);
   client.setQueryData(['me'], me);
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
 }
@@ -86,6 +92,18 @@ export const useDeleteTask = () => useMutation({
 
 export const useUpdateMe = () => useMutation({
   mutationFn: (body: Partial<User>) => api<User>('PATCH', '/me', body), onSuccess: (me) => client.setQueryData(['me'], me) });
+
+const watch = (query: string) => {
+  const media = matchMedia(query);
+  const subscribe = (change: () => void) => {
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  };
+  return () => useSyncExternalStore(subscribe, () => media.matches);
+};
+export const useDesktop = watch('(min-width: 960px)');
+/** Seven day columns need more room than the rest of the desktop layout. */
+export const useWeekGrid = watch('(min-width: 1200px)');
 
 /** The current day, which moves on by itself when the app stays open past midnight. */
 export function useToday() {

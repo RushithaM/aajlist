@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router';
 import { api, ApiError, type User } from '../api';
 import { setSession } from '../data';
 import scene from '../welcome.svg?raw';
-import { Icon, TopBar } from '../ui';
+import { Icon, TopBar, useSlow } from '../ui';
 
 export function Welcome() {
   return (
@@ -40,6 +40,7 @@ function AccountForm({ mode }: { mode: 'login' | 'signup' }) {
     submit.mutate(signup ? { ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : form);
   };
   const invalid = (field: string) => (error?.field === field ? { 'aria-invalid': true, 'aria-describedby': 'form-error' } : {});
+  const slow = useSlow(submit.isPending);
   return (
     <main className="full account">
       <TopBar fallback="/" />
@@ -63,11 +64,13 @@ function AccountForm({ mode }: { mode: 'login' | 'signup' }) {
         <button className="button" disabled={submit.isPending}>
           {submit.isPending ? (signup ? 'Creating account…' : 'Logging in…') : signup ? 'Create account' : 'Log in'}
         </button>
+        {slow && <p className="muted" role="status">The server is waking up. This can take up to a minute.</p>}
         <p className="switch-mode">
           {signup ? 'Already have an account? ' : 'New here? '}
           <Link to={signup ? '/login' : '/signup'} replace state={state}>{signup ? 'Log in' : 'Create an account'}</Link>
         </p>
       </form>
+      <div className="account-scene" aria-hidden="true"><div className="scene" dangerouslySetInnerHTML={{ __html: scene }} /></div>
     </main>
   );
 }

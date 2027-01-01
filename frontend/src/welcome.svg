@@ -16,9 +16,9 @@
 <path d="M322 306v206" stroke="#FFFFFF" stroke-width="7"></path>
 <rect x="238" y="518" width="160" height="10" rx="4" fill="#F7F7FF"></rect>
 
-<rect x="-800" y="566" width="2000" height="20" fill="url(#desk)"></rect>
-<rect x="-800" y="586" width="2000" height="100" fill="#B87A52"></rect>
-<rect x="-800" y="586" width="2000" height="10" fill="#9C623F" opacity="0.55"></rect>
+<rect x="-3000" y="566" width="6400" height="20" fill="url(#desk)"></rect>
+<rect x="-3000" y="586" width="6400" height="100" fill="#B87A52"></rect>
+<rect x="-3000" y="586" width="6400" height="10" fill="#9C623F" opacity="0.55"></rect>
 
 <path d="M226 478a8 8 0 0 1 8-8h104a8 8 0 0 1 8 8v86H226z" fill="#23294A"></path>
 <rect x="232" y="476" width="108" height="82" rx="4" fill="#FFFFFF"></rect>
@@ -63,7 +63,7 @@
 <path d="M-14 640c-6-44-2-82 12-112 20 34 22 76 4 118z" fill="#2C9272"></path>
 <path d="M10 700c14-34 40-56 74-62-8 34-32 58-68 70z" fill="#2C9272"></path>
 <path d="M340 700c-4-40 6-74 30-100 14 34 10 72-10 104z" fill="url(#leaf)"></path>
-<path d="M360 704c0-34 14-62 42-82v90z" fill="#2C9272"></path>
+<path d="M360 704c-2-34 12-62 42-82 9 34 1 62-22 86z" fill="#2C9272"></path>
 
-<ellipse cx="195" cy="1300" rx="900" ry="656" fill="#FFFFFF"></ellipse>
+<ellipse class="scene-ground" cx="195" cy="1300" rx="900" ry="656" fill="#FFFFFF"></ellipse>
 </svg>

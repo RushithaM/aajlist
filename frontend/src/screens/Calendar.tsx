@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useLists, useTasks, useToday } from '../data';
+import { useWeekGrid, useLists, useTasks, useToday } from '../data';
 import { addDays, dayLabel, format, timeLabel, weekOf } from '../dates';
 import { Empty, Icon, Status } from '../ui';
 
@@ -9,6 +9,7 @@ export function Calendar() {
   const tasks = useTasks();
   const lists = useLists().data;
   const [day, setDay] = useState(now);
+  const grid = useWeekGrid();
   const due = tasks.data?.filter((t) => t.dueDate === day);
   const busy = new Set(tasks.data?.map((t) => t.dueDate));
   return (
@@ -22,15 +23,25 @@ export function Calendar() {
             <button type="button" className="icon-button" aria-label="Next week" onClick={() => setDay(addDays(day, 7))}><Icon name="next" weight={2.2} /></button>
           </div>
         </div>
-        <div className="week">
+        {!grid && <div className="week">
           {weekOf(day).map((d) => (
             <button key={d} type="button" aria-pressed={d === day} className={d === now ? 'now' : undefined}
               aria-label={`${format(d, { weekday: 'long', day: 'numeric', month: 'long' })}${busy.has(d) ? ', has tasks' : ''}`} onClick={() => setDay(d)}>
               <span>{format(d, { weekday: 'short' })}</span><b>{Number(d.slice(8))}</b><i className={busy.has(d) ? 'dot' : undefined} />
             </button>))}
-        </div>
+        </div>}
       </header>
-      <div className="stack agenda">
+      {grid ? (tasks.data ? (
+        <div className="week-grid">{weekOf(day).map((d) => (
+          <section key={d} className={d === now ? 'now' : undefined} aria-label={format(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
+            <h2><span>{format(d, { weekday: 'short' })}</span><b>{Number(d.slice(8))}</b></h2>
+            <ul>{tasks.data.filter((t) => t.dueDate === d).map((t) => (
+              <li key={t.id}><Link to={`/tasks/${t.id}`} className={`event list-${lists?.find((l) => l.id === t.listId)?.color ?? 'slate'}${t.completedAt ? ' done' : ''}`}>
+                <strong>{t.title}</strong><small>{t.dueTime ? timeLabel(t.dueTime) : 'Any time'}{t.completedAt && <span className="sr">, done</span>}</small></Link></li>))}</ul>
+            <Link className="day-add" to={`/new?date=${d}`} aria-label={`Add task on ${format(d, { weekday: 'long', day: 'numeric', month: 'long' })}`}><Icon name="plus" size={20} /></Link>
+          </section>))}
+        </div>) : <Status error={tasks.error} retry={() => tasks.refetch()} />)
+      : <div className="stack agenda">
         <div className="section-head">
           <h2>{day === now ? `Today, ${format(day, { day: 'numeric', month: 'long' })}` : format(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
           <Link to={`/new?date=${day}`}>Add task</Link>
@@ -46,7 +57,7 @@ export function Calendar() {
                   <strong>{t.title}</strong><small>{list?.name}{t.completedAt ? ', done' : ''}</small></Link>
               </li>);
           })}</ul>}
-      </div>
+      </div>}
     </>
   );
 }

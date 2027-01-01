@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { User } from '../api';
-import { useStats, useTasks, useToday, useUpdateMe } from '../data';
+import { useDesktop, useLists, useStats, useTasks, useToday, useUpdateMe } from '../data';
 import { format, streak } from '../dates';
 import { PUSH_MESSAGE, pushIsOn, saved, turnOnPush } from '../device';
-import { Empty, Icon, Status, TaskRow, toast } from '../ui';
-
-const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => [...w][0]?.toUpperCase()).join('');
-export const Avatar = ({ name }: { name: string }) => <span className="avatar" aria-hidden="true">{initials(name)}</span>;
+import { Avatar, Empty, Icon, Ring, Status, TaskRow, toast } from '../ui';
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -15,14 +12,17 @@ export function Home({ user }: { user: User }) {
   const day = useToday();
   const tasks = useTasks();
   const stats = useStats();
+  const desktop = useDesktop();
+  const lists = useLists().data;
   if (!tasks.data) return <Status error={tasks.error} retry={() => tasks.refetch()} />;
   const open = tasks.data.filter((t) => !t.completedAt);
   const due = tasks.data.filter((t) => t.dueDate === day).sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt));
   const done = due.filter((t) => t.completedAt).length;
   const left = due.length - done;
   const days = streak(new Set(stats.data?.map((s) => s.day)), day);
+  const next = open.filter((t) => t.dueDate !== day).slice(0, 6);
   return (
-    <div className="stack">
+    <div className="stack home">
       <header className="hello">
         <div><p className="muted">{format(day, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greeting()}, {user.name.split(' ')[0]}</h1></div>
@@ -42,24 +42,19 @@ export function Home({ user }: { user: User }) {
         <Link to="/tasks?show=upcoming"><strong>{open.filter((t) => t.dueDate > day).length}</strong><span>Upcoming</span></Link>
         <Link to="/progress"><strong>{days} {days === 1 ? 'day' : 'days'}</strong><span>Streak</span></Link>
       </div>
-      <section>
+      <section className="home-today">
         <div className="section-head"><h2>Today</h2><Link to="/tasks">See all</Link></div>
         {due.length
           ? <ul className="card rows">{due.map((t) => <TaskRow key={t.id} task={t} today={day} compact />)}</ul>
           : <Empty><p>No tasks for today.</p><Link className="button quiet" to="/new">Add a task</Link></Empty>}
       </section>
+      {desktop && (
+        <section className="home-next">
+          <div className="section-head"><h2>{next[0] && next[0].dueDate < day ? 'Overdue and next' : 'Coming up'}</h2></div>
+          {next.length ? <ul className="card rows">{next.map((t) => <TaskRow key={t.id} task={t} today={day} list={lists?.find((l) => l.id === t.listId)} />)}</ul>
+            : <Empty><p>Nothing planned after today.</p></Empty>}
+        </section>)}
     </div>
-  );
-}
-
-function Ring({ value }: { value: number }) {
-  const length = 2 * Math.PI * 38;
-  return (
-    <span className="ring">
-      <svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38" />
-        {value > 0 && <circle cx="44" cy="44" r="38" strokeDasharray={`${length * value} ${length}`} transform="rotate(-90 44 44)" />}</svg>
-      <b>{Math.round(value * 100)}%</b>
-    </span>
   );
 }
 

@@ -6,6 +6,7 @@ export type Theme = 'light' | 'dark' | 'system';
 export const saved = {
   get(key: string) { try { return localStorage.getItem(key); } catch { return null; } },
   set(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* keep going */ } },
+  remove(key: string) { try { localStorage.removeItem(key); } catch { /* keep going */ } },
 };
 
 const darkMode = matchMedia('(prefers-color-scheme: dark)');

@@ -21,7 +21,7 @@ export function Progress() {
     const topList = Math.max(1, ...byList.map((l) => l.count));
     const days = streak(new Set(perDay.keys()), day);
     return (
-      <div className="stack">
+      <div className="stack progress">
         <section className="card pad">
           <h2 className="muted small-head">Tasks done this week</h2>
           <p className="big"><b>{total}</b><span>{change === 0 ? 'Same as this point last week' : `${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than this point last week`}</span></p>

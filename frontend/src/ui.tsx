@@ -78,6 +78,35 @@ export function TaskRow({ task, list, today, compact }: { task: Task; list?: Lis
   );
 }
 
+export function Ring({ value }: { value: number }) {
+  const length = 2 * Math.PI * 38;
+  return (
+    <span className="ring">
+      <svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38" />
+        {value > 0 && <circle cx="44" cy="44" r="38" strokeDasharray={`${length * value} ${length}`} transform="rotate(-90 44 44)" />}</svg>
+      <b>{Math.round(value * 100)}%</b>
+    </span>
+  );
+}
+
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => [...w][0]?.toUpperCase()).join('');
+export const Avatar = ({ name }: { name: string }) => <span className="avatar" aria-hidden="true">{initials(name)}</span>;
+
+export const Brand = () => <span className="brand"><span className="logo"><Icon name="check" size={20} weight={3.2} /></span>{APP_NAME}</span>;
+
+const SIDE = [['/', 'home', 'Home'], ['/tasks', 'tasks', 'Tasks'], ['/calendar', 'calendar', 'Calendar'], ['/progress', 'chart', 'Progress'], ['/lists', 'list', 'Lists']] as const;
+/** Replaces the bottom tabs on wide screens. */
+export function Sidebar({ name }: { name: string }) {
+  return (
+    <div className="sidebar">
+      <Link to="/"><Brand /></Link>
+      <Link className="button" to="/new"><Icon name="plus" size={20} weight={2.4} />Add task</Link>
+      <nav aria-label="Main">{SIDE.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} />{label}</NavLink>)}</nav>
+      <NavLink className="side-profile" to="/profile"><Avatar name={name} /><span>{name}</span></NavLink>
+    </div>
+  );
+}
+
 const TABS = [['/', 'home', 'Home'], ['/tasks', 'tasks', 'Tasks'], null, ['/calendar', 'calendar', 'Calendar'], ['/profile', 'profile', 'Profile']] as const;
 export function Tabs() {
   return (
@@ -111,7 +140,7 @@ export function Status({ error, retry }: { error: Error | null; retry?: () => vo
   if (error) return <Empty><p>{error.message}</p>{retry && <button type="button" className="button quiet" onClick={retry}>Try again</button>}</Empty>;
   return <Empty><p role="status">{slow ? 'Still loading. The server can take up to a minute to wake up.' : 'Loading…'}</p></Empty>;
 }
-function useSlow(waiting: boolean) {
+export function useSlow(waiting: boolean) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!waiting) return;

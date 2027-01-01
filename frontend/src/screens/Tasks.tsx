@@ -38,7 +38,7 @@ export function Tasks() {
     )) : <Empty><p>{q ? `Nothing matches “${query.trim()}”.` : filter === 'done' ? 'Finished tasks will show here.' : 'No tasks here. Tap the plus button to add one.'}</p></Empty>;
   }
   return (
-    <div className="stack">
+    <div className="stack tasks">
       <h1 className="page-title">My tasks</h1>
       <label className="search"><Icon name="search" size={20} weight={2.2} />
         <input type="search" aria-label="Search tasks" placeholder="Search tasks" value={query} onChange={(e) => setQuery(e.target.value)} /></label>

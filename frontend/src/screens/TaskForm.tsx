@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, type List, type Priority, type Task } from '../api';
 import { useLists, useSaveTask, useTask, useToday } from '../data';
@@ -34,7 +34,7 @@ function Form({ lists, task, date }: { lists: List[]; task?: Task; date?: string
   const back = useBack('/tasks');
   const save = useSaveTask();
   const picker = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState(task?.title ?? '');
+  const [title, setTitle] = useState(task?.title ?? saved.get('first-task') ?? '');
   const [notes, setNotes] = useState(task?.notes ?? '');
   const [dueDate, setDueDate] = useState(task?.dueDate ?? date ?? day);
   const [dueTime, setDueTime] = useState<string | null>(task?.dueTime ?? null);
@@ -42,6 +42,9 @@ function Form({ lists, task, date }: { lists: List[]; task?: Task; date?: string
   const [listId, setListId] = useState(task?.listId ?? lists.find((l) => l.id === saved.get('last-list'))?.id ?? lists[0]?.id ?? '');
   const [remind, setRemind] = useState(task?.remind ?? true);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
+
+  // Written on the landing page before signing up; used once.
+  useEffect(() => saved.remove('first-task'), []);
 
   const tomorrow = addDays(day, 1);
   const custom = dueDate !== day && dueDate !== tomorrow;

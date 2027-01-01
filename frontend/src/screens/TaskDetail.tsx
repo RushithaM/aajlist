@@ -39,7 +39,7 @@ export function TaskDetail() {
           <div><dt>List</dt><dd>{list?.name}</dd></div>
           <div><dt>Reminder</dt><dd>{!task.remind ? 'Off' : task.dueTime ? '10 minutes before' : '8:00 AM that day'}</dd></div>
         </dl>
-        <section>
+        <section className="detail-steps">
           <div className="section-head"><h2>Steps</h2>{task.steps.length > 0 && <span className="muted">{task.steps.filter((s) => s.done).length} of {task.steps.length}</span>}</div>
           <div className="card">
             {task.steps.length > 0 && <ul className="rows steps">{task.steps.map((s) => (

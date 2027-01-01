@@ -5,8 +5,7 @@ import { api, type List, type User } from '../api';
 import { client, useLists, useStats, useTasks, useToday, useUpdateMe } from '../data';
 import { streak, weekOf } from '../dates';
 import { canInstall, getTheme, install, isInstalled, isIos, PUSH_MESSAGE, pushIsOn, setTheme, turnOffPush, turnOnPush, type Theme } from '../device';
-import { Choice, Confirm, Icon, Status, Switch, toast, TopBar } from '../ui';
-import { Avatar } from './Home';
+import { Avatar, Choice, Confirm, Icon, Status, Switch, toast, TopBar } from '../ui';
 
 export function Profile({ user }: { user: User }) {
   const day = useToday();
@@ -47,7 +46,7 @@ export function Profile({ user }: { user: User }) {
           <div><dd>{stats ? streak(new Set(stats.map((s) => s.day)), day) : '–'}</dd><dt>Day streak</dt></div>
         </dl>
       </header>
-      <div className="stack">
+      <div className="stack narrow">
         <div className="card menu">
           <Link to="/progress"><Icon name="chart" /><span className="grow">Your progress</span><Icon name="next" size={20} /></Link>
           <Link to="/lists"><Icon name="list" /><span className="grow">Lists</span><span className="muted">{lists?.length}</span><Icon name="next" size={20} /></Link>
@@ -72,7 +71,7 @@ export function Lists() {
     <>
       <TopBar title="Lists" fallback="/profile" />
       {!lists.data ? <Status error={lists.error} retry={() => lists.refetch()} /> : (
-        <div className="stack">
+        <div className="stack narrow">
           <div className="card menu">{lists.data.map((l) => (
             <button key={l.id} type="button" onClick={() => setEditing(l)}><span className={`swatch list-${l.color}`} /><span className="grow">{l.name}</span><span className="muted">Edit</span></button>))}</div>
           {editing ? <ListForm key={editing === 'new' ? 'new' : editing.id} list={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
@@ -115,7 +114,7 @@ export function Install() {
   return (
     <>
       <TopBar title="Install on your phone" fallback="/profile" />
-      <div className="stack">
+      <div className="stack narrow">
         {ready && <button type="button" className="button" onClick={async () => { await install(); setReady(false); }}>Install now</button>}
         {isIos ? [iphone, android] : [android, iphone]}
       </div>
