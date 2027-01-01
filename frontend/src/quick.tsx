@@ -44,7 +44,7 @@ export function useQuickSave() {
     },
   };
 }
-export const addedMessage = (date: string, day: string, repeats?: string) => (repeats ? `Added. ${repeats}` : `Added for ${dayLabel(date, day).replace(/^(T|Y)/, (c) => c.toLowerCase())}`);
+export const addedMessage = (date: string, day: string, repeats?: string) => (repeats ? `Added. ${repeats}` : `Added for ${dayLabel(date, day).replace(/^(Today|Tomorrow|Yesterday)/, (c) => c.toLowerCase())}`);
 
 export function QuickAdd() {
   const quick = useQuickSave();

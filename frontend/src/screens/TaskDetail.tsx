@@ -74,7 +74,7 @@ export function TaskDetail({ taskId }: { taskId?: string }) {
       <Confirm open={confirming} title={task.routineId ? 'Delete a repeating task' : 'Delete this task?'} action={task.routineId ? 'Delete only this day' : 'Delete'} onClose={() => setConfirming(false)}
         onConfirm={() => remove.mutate(id, leave)}
         more={task.routineId ? { action: 'Delete this and all later days', run: () => stop.mutate({ id: task.routineId!, from: task.occurrence! }, leave) } : undefined}>
-        <p>{task.routineId ? `“${task.title}” on ${dayLabel(task.dueDate, day).replace(/^(T|Y)/, (c) => c.toLowerCase())}. Days you have finished are kept.` : `“${task.title}” will be gone for good.${done ? ' It still counts in your streak and totals.' : ''}`}</p>
+        <p>{task.routineId ? `“${task.title}” on ${dayLabel(task.dueDate, day).replace(/^(Today|Tomorrow|Yesterday)/, (c) => c.toLowerCase())}. Days you have finished are kept.` : `“${task.title}” will be gone for good.${done ? ' It still counts in your streak and totals.' : ''}`}</p>
       </Confirm>
     </>
   );

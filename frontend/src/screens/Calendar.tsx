@@ -29,7 +29,7 @@ export function Calendar() {
     setDrag(null);
     if (!from || from === to) return;
     glide(() => move.mutate({ id, dueDate: to }));
-    toast(`Moved to ${dayLabel(to, now).replace(/^(T|Y)/, (c) => c.toLowerCase())}`, { label: 'Undo', run: () => glide(() => move.mutate({ id, dueDate: from })) });
+    toast(`Moved to ${dayLabel(to, now).replace(/^(Today|Tomorrow|Yesterday)/, (c) => c.toLowerCase())}`, { label: 'Undo', run: () => glide(() => move.mutate({ id, dueDate: from })) });
   };
   // Open tasks first within each day.
   const days = monthOf(day);

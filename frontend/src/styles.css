@@ -808,7 +808,7 @@ html[data-vt='items'] .calendar-main aside [data-row] { view-transition-name: no
 }
 .tabs a { min-width: 0; overflow: hidden; }
 .weekday, .bars small { white-space: nowrap; overflow: hidden; }
-@media (max-width: 639px) { .attention .row { flex-wrap: wrap; } .attention .row > a { flex: 1 1 55%; } .attention .row-actions { width: calc(100% - 38px); margin: 0 0 12px 38px; } }
+@media (max-width: 639px) { .attention .row { flex-wrap: wrap; } .attention .row > a { flex: 1 1 55%; } .attention .row-actions { width: calc(100% - 38px); margin: -4px 0 10px 38px; } }
 /* Small labels in tight places stop growing before they collide. */
 @media (max-width: 639px) { .tabs a { font-size: min(0.75rem, 3.4vw); } .weekday { font-size: min(0.8125rem, 3.7vw); } }
 .avatar { font-size: min(0.9375rem, 18px); } .person .avatar { font-size: min(1.375rem, 30px); }
@@ -825,3 +825,4 @@ html[data-vt='items'] .calendar-main aside [data-row] { view-transition-name: no
 }
 .prose > :not(.topbar) { max-width: 680px; }
 h1[tabindex='-1']:focus { outline: 0; }
+@media (max-width: 639px) { .attention .rows > li:last-child .row-actions { margin-bottom: 0; } .attention .row { align-content: flex-start; min-height: 0; } }
