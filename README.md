@@ -42,11 +42,23 @@ Push this folder to a GitHub repository first.
 
 The database tables and the keys for sending reminders are created when the backend starts.
 
+## Shortcuts on a computer
+
+| Key | What it does |
+|---|---|
+| `⌘K` or `Ctrl K`, or `/` | Search, jump to a page, or add a task |
+| `N` | Add a task in plain words, such as `Pay rent tomorrow 5pm #personal !high` |
+| `J` / `K` or arrows | Move through the tasks |
+| `X` | Tick off the selected task |
+
+In the calendar, drag a task to another day to move it.
+
 ## Good to know
 
 - **The browser only talks to the frontend address.** Vercel passes `/api` on to Render. This keeps the login cookie first-party, which Safari needs.
 - **Reminders** go out 10 minutes before a task with a time, and at 8:00 in the morning for a task without one. On iPhone the app must be on the Home Screen first.
 - **Render's free plan sleeps** after 15 quiet minutes. The first visit then takes about a minute, and reminders are not sent while it sleeps.
+- **Animations** switch off when the device asks for less motion.
 - **Offline**, the app opens but needs a connection to show or change tasks.
 - **Run one backend instance.** The login limits are kept in memory, so each extra instance would count separately.
 

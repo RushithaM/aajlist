@@ -71,6 +71,10 @@ export const useToggleTask = () => useTaskChange(
   (v: { id: string; done: boolean }) => api<Task>('PATCH', `/tasks/${v.id}`, { completed: v.done }),
   (task, v) => ({ ...task, completedAt: v.done ? new Date().toISOString() : null }), (v) => v.id);
 
+export const useMoveTask = () => useTaskChange(
+  (v: { id: string; dueDate: string }) => api<Task>('PATCH', `/tasks/${v.id}`, { dueDate: v.dueDate }),
+  (task, v) => ({ ...task, dueDate: v.dueDate }), (v) => v.id);
+
 export const useToggleStep = () => useTaskChange(
   (v: { taskId: string; id: string; done: boolean }) => api<Task>('PATCH', `/steps/${v.id}`, { done: v.done }),
   (task, v) => ({ ...task, steps: task.steps.map((s) => (s.id === v.id ? { ...s, done: v.done } : s)) }), (v) => v.taskId);
@@ -102,8 +106,8 @@ const watch = (query: string) => {
   return () => useSyncExternalStore(subscribe, () => media.matches);
 };
 export const useDesktop = watch('(min-width: 960px)');
-/** Seven day columns need more room than the rest of the desktop layout. */
-export const useWeekGrid = watch('(min-width: 1200px)');
+/** The week in seven columns, and a task beside the list, need more room than the rest. */
+export const useRoomy = watch('(min-width: 1200px)');
 
 /** The current day, which moves on by itself when the app stays open past midnight. */
 export function useToday() {

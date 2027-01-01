@@ -10,7 +10,7 @@
 </defs>
 <rect x="246" y="296" width="170" height="226" rx="10" fill="#FFFFFF"></rect>
 <rect x="256" y="306" width="150" height="206" rx="4" fill="url(#sky)"></rect>
-<circle cx="352" cy="436" r="24" fill="#FFF1D6"></circle>
+<circle class="sunrise" cx="352" cy="436" r="24" fill="#FFF1D6"></circle>
 <path d="M256 470h18v-26h22v18h16v-38h24v46h14v-22h22v30h18v34H256z" fill="#B9A6E3" opacity="0.75"></path>
 <path d="M256 486c30-14 62-12 88-2s34 4 46 0l16-3v31H256z" fill="#9486D6" opacity="0.8"></path>
 <path d="M322 306v206" stroke="#FFFFFF" stroke-width="7"></path>
@@ -52,12 +52,14 @@
 <rect x="38" y="548" width="158" height="170" rx="42" fill="url(#chair)"></rect>
 <path d="M62 576c6-8 14-12 26-12h56" stroke="#8B87F5" stroke-width="4" stroke-linecap="round" opacity="0.8"></path>
 
-<g filter="url(#lift)"><rect x="214" y="322" width="152" height="64" rx="18" fill="#FFFFFF"></rect></g>
+<g class="float one"><g filter="url(#lift)"><rect x="214" y="322" width="152" height="64" rx="18" fill="#FFFFFF"></rect></g>
 <circle cx="246" cy="354" r="16" stroke="#E4E2FD" stroke-width="6"></circle><circle cx="246" cy="354" r="16" stroke="#4B45E0" stroke-width="6" stroke-linecap="round" stroke-dasharray="67 100.5" transform="rotate(-90 246 354)"></circle>
 <text x="276" y="350" font-size="15" font-weight="700" fill="#14182B">4 of 6</text><text x="276" y="368" font-size="13" fill="#565C74">done today</text>
-<g filter="url(#lift)"><rect x="232" y="402" width="141" height="42" rx="16" fill="#4B45E0"></rect></g>
+</g>
+<g class="float two"><g filter="url(#lift)"><rect x="232" y="402" width="141" height="42" rx="16" fill="#4B45E0"></rect></g>
 <circle cx="253" cy="423" r="10.5" fill="#FFFFFF"></circle><path d="M248.8 423.300l2.9 2.9 5.5-5.7" stroke="#4B45E0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
 <text x="272" y="428" font-size="14" font-weight="600" fill="#FFFFFF">Buy groceries</text>
+</g>
 <path d="M-6 690C-10 640 4 596 34 568c8 44-2 90-28 124z" fill="url(#leaf)"></path>
 <path d="M4 690c4-36 14-76 28-112" stroke="#8ADBBD" stroke-width="2" opacity="0.7"></path>
 <path d="M-14 640c-6-44-2-82 12-112 20 34 22 76 4 118z" fill="#2C9272"></path>

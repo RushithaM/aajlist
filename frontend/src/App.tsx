@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import type { User } from './api';
-import { rememberSession, useMe, useUpdateMe, wasSignedIn } from './data';
+import { rememberSession, useDesktop, useMe, useRoomy, useUpdateMe, wasSignedIn } from './data';
 import { isInstalled } from './device';
 import { LogIn, SignUp, Welcome } from './screens/Account';
 import { Calendar } from './screens/Calendar';
@@ -11,14 +11,18 @@ import { Install, Lists, Profile } from './screens/Profile';
 import { Progress } from './screens/Progress';
 import { TaskDetail } from './screens/TaskDetail';
 import { EditTask, NewTask } from './screens/TaskForm';
-import { Tasks } from './screens/Tasks';
-import { Sidebar, Status, Tabs, Toasts } from './ui';
+import { Tasks, TasksSplit } from './screens/Tasks';
+import { Palette, useKeys } from './quick';
+import { Sidebar } from './Sidebar';
+import { Status, Tabs, Toasts } from './ui';
 
 export function App() {
   const me = useMe();
   const { pathname } = useLocation();
   useEffect(() => { if (me.data !== undefined) rememberSession(!!me.data); }, [me.data]);
-  useEffect(() => { scrollTo(0, 0); }, [pathname]);
+  const page = pathname.split('/')[1];
+  const roomy = useRoomy();
+  useEffect(() => { scrollTo(0, 0); }, [roomy ? page : pathname]);
   return (
     <div className={me.data ? 'app' : 'app signed-out'}>
       {me.data ? <SignedIn user={me.data} /> : me.data === null || !wasSignedIn() ? <SignedOut /> : <Status error={me.error} retry={() => me.refetch()} />}
@@ -46,20 +50,36 @@ function SignedIn({ user }: { user: User }) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // Keeps reminders on local time when the person travels.
   useEffect(() => { if (zone && zone !== user.timezone) update.mutate({ timezone: zone }); }, [zone]); // eslint-disable-line
+  const desktop = useDesktop();
+  const roomy = useRoomy();
+  const navigate = useNavigate();
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const open = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setSearching((on) => !on); }
+    };
+    addEventListener('keydown', open);
+    return () => removeEventListener('keydown', open);
+  }, []);
+  useKeys({
+    n: () => { const box = document.querySelector<HTMLInputElement>('[data-quick]'); if (box) box.focus(); else navigate('/new', { viewTransition: true }); },
+    '/': () => setSearching(true),
+  });
   const landing = <Navigate to={state?.from ?? '/'} replace />;
   return (
     <>
-    <Sidebar name={user.name} />
+    {desktop && <Sidebar name={user.name} onSearch={() => setSearching(true)} />}
+    {searching && <Palette onClose={() => setSearching(false)} />}
     <Routes>
-      <Route element={<><main><Outlet /></main><Tabs /></>}>
+      <Route element={<><main><Outlet /></main>{!desktop && <Tabs />}</>}>
         <Route path="/" element={<Home user={user} />} />
-        <Route path="/tasks" element={<Tasks />} />
+        {roomy ? <Route path="/tasks/:id?" element={<TasksSplit />} /> : <Route path="/tasks" element={<Tasks />} />}
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/profile" element={<Profile user={user} />} />
       </Route>
       <Route element={<main className="full"><Outlet /></main>}>
         <Route path="/new" element={<NewTask />} />
-        <Route path="/tasks/:id" element={<TaskDetail />} />
+        {!roomy && <Route path="/tasks/:id" element={<TaskDetail />} />}
         <Route path="/tasks/:id/edit" element={<EditTask />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/lists" element={<Lists />} />

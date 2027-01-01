@@ -5,7 +5,7 @@ import { api, type List, type User } from '../api';
 import { client, useLists, useStats, useTasks, useToday, useUpdateMe } from '../data';
 import { streak, weekOf } from '../dates';
 import { canInstall, getTheme, install, isInstalled, isIos, PUSH_MESSAGE, pushIsOn, setTheme, turnOffPush, turnOnPush, type Theme } from '../device';
-import { Avatar, Choice, Confirm, Icon, Status, Switch, toast, TopBar } from '../ui';
+import { Avatar, Confirm, Icon, Status, Switch, toast, TopBar } from '../ui';
 
 export function Profile({ user }: { user: User }) {
   const day = useToday();
@@ -93,7 +93,8 @@ function ListForm({ list, onClose }: { list?: List; onClose: () => void }) {
     <form className="card pad list-form" onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(); }}>
       <h2>{list ? 'Edit list' : 'New list'}</h2>
       <label>Name<input value={name} maxLength={30} autoFocus onChange={(e) => setName(e.target.value)} /></label>
-      <div className="field"><span>Colour</span><Choice label="Colour" options={COLORS} value={color} onChange={setColor} /></div>
+      <div className="field"><span>Colour</span><div className="colors" role="group" aria-label="Colour">{COLORS.map((c) => (
+        <button key={c.value} type="button" aria-pressed={c.value === color} onClick={() => setColor(c.value)}><i className={`swatch list-${c.value}`}>{c.value === color && <Icon name="check" size={18} weight={3} />}</i>{c.label}</button>))}</div></div>
       {error && <p className="form-error" role="alert">{error.message}</p>}
       <button className="button" disabled={save.isPending}>Save list</button>
       <div className="dialog-actions">

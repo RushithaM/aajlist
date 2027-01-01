@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Link, NavLink, useNavigate, useViewTransitionState } from 'react-router';
 import type { List, Task } from './api';
-import { useToggleTask } from './data';
+import { client, useRoomy, useToggleTask } from './data';
+import { calm, celebrate, glide, spark } from './motion';
 import { dayLabel, timeLabel } from './dates';
 
 export const APP_NAME = import.meta.env.VITE_APP_NAME as string;
 
+export type IconName = keyof typeof ICONS;
 const ICONS = {
   home: 'M4 11l8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM10 20.5V14h4v6.5',
   tasks: 'M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zM8.5 12.3l2.5 2.5 4.8-5',
@@ -21,6 +23,7 @@ const ICONS = {
   bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4',
   moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
   phone: 'M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM11 18h2',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.400M17.3 17.3l1.4 1.400M18.7 5.3l-1.4 1.400M6.7 17.3l-1.4 1.4',
   flame: 'M12 3c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2 .8-3.5 2-4.5.3 1.5 1 2.3 2 2.5C10 9 10.5 5.5 12 3z',
 };
 export function Icon({ name, size = 22, weight = 2 }: { name: keyof typeof ICONS; size?: number; weight?: number }) {
@@ -29,9 +32,9 @@ export function Icon({ name, size = 22, weight = 2 }: { name: keyof typeof ICONS
   );
 }
 
-export function Check({ done, label, onToggle }: { done: boolean; label: string; onToggle: () => void }) {
+export function Check({ done, label, onToggle }: { done: boolean; label: string; onToggle: (el: Element) => void }) {
   return (
-    <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={`Done: ${label}`} onClick={onToggle}>
+    <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={`Done: ${label}`} onClick={(e) => onToggle(e.currentTarget)}>
       <span><Icon name="check" size={18} weight={3} /></span>
     </button>
   );
@@ -61,16 +64,57 @@ export function Choice<T extends string>({ label, options, value, onChange, tone
 const PRIORITY = { high: 'High', medium: 'Medium', low: 'Low' };
 export const PriorityTag = ({ value }: { value: Task['priority'] }) => <span className={`tag tone-${value}`}>{PRIORITY[value]}</span>;
 
-export function TaskRow({ task, list, today, compact }: { task: Task; list?: List; today: string; compact?: boolean }) {
+/** Ticks a task: the mark draws first, then the row glides to its new place. */
+export function useTick(task: Task, today: string) {
   const toggle = useToggleTask();
-  const done = !!task.completedAt;
+  const [showing, setShowing] = useState<boolean | null>(null);
+  const done = showing ?? !!task.completedAt;
+  const tick = (el: Element) => {
+    const next = !done;
+    setShowing(next);
+    const send = (value: boolean) => glide(() => toggle.mutate({ id: task.id, done: value }, { onSettled: () => setShowing(null) }));
+    if (!next) return void send(false);
+    spark(el);
+    const last = task.dueDate === today && !client.getQueryData<Task[]>(['tasks'])?.some((t) => t.id !== task.id && t.dueDate === today && !t.completedAt);
+    setTimeout(() => {
+      send(true);
+      if (last) { celebrate(); toast('That’s everything for today. Well done.'); }
+      else toast('Ticked off', { label: 'Undo', run: () => send(false) });
+    }, calm() ? 0 : 430);
+  };
+  return { done, tick };
+}
+
+/** Counts up or down to a new value. */
+export function Count({ value }: { value: number }) {
+  const [shown, setShown] = useState(calm() ? value : 0);
+  const from = useRef(shown);
+  useEffect(() => {
+    if (calm()) { setShown(value); return; }
+    const start = performance.now(), first = from.current;
+    let frame = requestAnimationFrame(function step(t) {
+      const p = Math.min(1, (t - start) / 650);
+      from.current = Math.round(first + (value - first) * (1 - (1 - p) ** 3));
+      setShown(from.current);
+      if (p < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{shown}</>;
+}
+
+export function TaskRow({ task, list, today, compact, selected }: { task: Task; list?: List; today: string; compact?: boolean; selected?: boolean }) {
+  const roomy = useRoomy();
+  const to = `/tasks/${task.id}`;
+  const opening = useViewTransitionState(to) && !roomy;
+  const { done, tick } = useTick(task, today);
   const time = task.dueTime ? timeLabel(task.dueTime) : null;
   const when = task.dueDate === today ? `${time ?? 'Any time'}${list ? `, ${list.name}` : ''}` : [dayLabel(task.dueDate, today), time].filter(Boolean).join(', ');
   return (
-    <li className={done ? 'row done' : 'row'}>
-      <Check done={done} label={task.title} onToggle={() => toggle.mutate({ id: task.id, done: !done })} />
-      <Link to={`/tasks/${task.id}`}>
-        <strong>{task.title}</strong>
+    <li className={`row${done ? ' done' : ''}${selected ? ' selected' : ''}`} data-row={task.id} style={{ '--vt': `task-${task.id}` } as CSSProperties}>
+      <Check done={done} label={task.title} onToggle={tick} />
+      <Link to={to} viewTransition={!roomy || !!compact} aria-current={selected || undefined}>
+        <strong style={opening ? { viewTransitionName: 'task-title' } : undefined}><span className="strike">{task.title}</span></strong>
         {!compact && <small>{when}</small>}
       </Link>
       {compact ? <small className="when">{time ?? 'Any time'}</small> : <PriorityTag value={task.priority} />}
@@ -84,7 +128,7 @@ export function Ring({ value }: { value: number }) {
     <span className="ring">
       <svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38" />
         {value > 0 && <circle cx="44" cy="44" r="38" strokeDasharray={`${length * value} ${length}`} transform="rotate(-90 44 44)" />}</svg>
-      <b>{Math.round(value * 100)}%</b>
+      <b><Count value={Math.round(value * 100)} />%</b>
     </span>
   );
 }
@@ -94,26 +138,13 @@ export const Avatar = ({ name }: { name: string }) => <span className="avatar" a
 
 export const Brand = () => <span className="brand"><span className="logo"><Icon name="check" size={20} weight={3.2} /></span>{APP_NAME}</span>;
 
-const SIDE = [['/', 'home', 'Home'], ['/tasks', 'tasks', 'Tasks'], ['/calendar', 'calendar', 'Calendar'], ['/progress', 'chart', 'Progress'], ['/lists', 'list', 'Lists']] as const;
-/** Replaces the bottom tabs on wide screens. */
-export function Sidebar({ name }: { name: string }) {
-  return (
-    <div className="sidebar">
-      <Link to="/"><Brand /></Link>
-      <Link className="button" to="/new"><Icon name="plus" size={20} weight={2.4} />Add task</Link>
-      <nav aria-label="Main">{SIDE.map(([to, icon, label]) => <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} />{label}</NavLink>)}</nav>
-      <NavLink className="side-profile" to="/profile"><Avatar name={name} /><span>{name}</span></NavLink>
-    </div>
-  );
-}
-
 const TABS = [['/', 'home', 'Home'], ['/tasks', 'tasks', 'Tasks'], null, ['/calendar', 'calendar', 'Calendar'], ['/profile', 'profile', 'Profile']] as const;
 export function Tabs() {
   return (
     <nav className="tabs" aria-label="Main">
       {TABS.map((t) => t
-        ? <NavLink key={t[0]} to={t[0]} end><Icon name={t[1]} size={24} />{t[2]}</NavLink>
-        : <Link key="new" to="/new" className="add" aria-label="Add task"><Icon name="plus" size={26} weight={2.4} /></Link>)}
+        ? <NavLink key={t[0]} to={t[0]} end viewTransition><Icon name={t[1]} size={24} />{t[2]}</NavLink>
+        : <Link key="new" to="/new" viewTransition className="add" aria-label="Add task"><Icon name="plus" size={26} weight={2.4} /></Link>)}
     </nav>
   );
 }
@@ -123,11 +154,11 @@ export function useBack(fallback: string) {
   const navigate = useNavigate();
   return () => ((history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(fallback, { replace: true }));
 }
-export function TopBar({ title, fallback, icon = 'back', children }: { title?: string; fallback: string; icon?: 'back' | 'close'; children?: ReactNode }) {
+export function TopBar({ title, fallback, icon = 'back', bare, children }: { title?: string; fallback: string; bare?: boolean; icon?: 'back' | 'close'; children?: ReactNode }) {
   const back = useBack(fallback);
   return (
     <header className="topbar">
-      <button type="button" className="icon-button" aria-label={icon === 'back' ? 'Back' : 'Close'} onClick={back}><Icon name={icon} size={24} weight={2.2} /></button>
+      {!bare && <button type="button" className="icon-button" aria-label={icon === 'back' ? 'Back' : 'Close'} onClick={back}><Icon name={icon} size={24} weight={2.2} /></button>}
       {title ? <h1>{title}</h1> : <span className="grow" />}
       {children}
     </header>
@@ -167,15 +198,20 @@ export function Confirm({ open, title, action, onConfirm, onClose, children }: {
   );
 }
 
-let show: (message: string) => void = () => {};
-export const toast = (message: string) => show(message);
+type Action = { label: string; run: () => void };
+type Toast = { message: string; action?: Action; key: number };
+let show: (toast: Toast) => void = () => {};
+export const toast = (message: string, action?: Action) => show({ message, action, key: Date.now() });
 export function Toasts() {
-  const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => { show = setMessage; }, []);
+  const [current, setCurrent] = useState<Toast | null>(null);
+  useEffect(() => { show = setCurrent; }, []);
   useEffect(() => {
-    if (!message) return;
-    const t = setTimeout(() => setMessage(null), 5000);
+    if (!current) return;
+    const t = setTimeout(() => setCurrent(null), 5000);
     return () => clearTimeout(t);
-  }, [message]);
-  return <div className="toasts" role="status">{message && <p>{message}</p>}</div>;
+  }, [current]);
+  return (
+    <div className="toasts" role="status">{current && <p key={current.key}><span className="grow">{current.message}</span>
+      {current.action && <button type="button" onClick={() => { current.action!.run(); setCurrent(null); }}>{current.action.label}</button>}</p>}</div>
+  );
 }

@@ -4,7 +4,9 @@ import type { User } from '../api';
 import { useDesktop, useLists, useStats, useTasks, useToday, useUpdateMe } from '../data';
 import { format, streak } from '../dates';
 import { PUSH_MESSAGE, pushIsOn, saved, turnOnPush } from '../device';
-import { Avatar, Empty, Icon, Ring, Status, TaskRow, toast } from '../ui';
+import { QuickAdd } from '../quick';
+import { DayLine } from './DayLine';
+import { Avatar, Count, Empty, Icon, Ring, Status, TaskRow, toast } from '../ui';
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 
@@ -26,10 +28,13 @@ export function Home({ user }: { user: User }) {
       <header className="hello">
         <div><p className="muted">{format(day, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greeting()}, {user.name.split(' ')[0]}</h1></div>
-        <Link to="/profile" aria-label="Open profile"><Avatar name={user.name} /></Link>
+        <Link to="/profile" viewTransition aria-label="Open profile"><Avatar name={user.name} /></Link>
       </header>
+      {desktop && <QuickAdd />}
       <ReminderPrompt user={user} />
-      <Link to="/progress" className="hero">
+      {desktop && <DayLine tasks={due} lists={lists} />}
+      <div className="home-main">
+      <Link to="/progress" viewTransition className="hero">
         <Ring value={due.length ? done / due.length : 0} />
         <span className="grow">
           <strong>{due.length ? `${done} of ${due.length} ${due.length === 1 ? 'task' : 'tasks'} done` : 'Nothing due today'}</strong>
@@ -38,12 +43,12 @@ export function Home({ user }: { user: User }) {
         <Icon name="next" weight={2.2} />
       </Link>
       <div className="tiles">
-        <Link to="/tasks"><strong>{open.filter((t) => t.dueDate < day).length}</strong><span className="overdue">Overdue</span></Link>
-        <Link to="/tasks?show=upcoming"><strong>{open.filter((t) => t.dueDate > day).length}</strong><span>Upcoming</span></Link>
-        <Link to="/progress"><strong>{days} {days === 1 ? 'day' : 'days'}</strong><span>Streak</span></Link>
+        <Link to="/tasks" viewTransition><strong><Count value={open.filter((t) => t.dueDate < day).length} /></strong><span className="overdue">Overdue</span></Link>
+        <Link to="/tasks?show=upcoming" viewTransition><strong><Count value={open.filter((t) => t.dueDate > day).length} /></strong><span>Upcoming</span></Link>
+        <Link to="/progress" viewTransition><strong><Count value={days} /> {days === 1 ? 'day' : 'days'}</strong><span>Streak</span></Link>
       </div>
       <section className="home-today">
-        <div className="section-head"><h2>Today</h2><Link to="/tasks">See all</Link></div>
+        <div className="section-head"><h2>Today</h2><Link to="/tasks" viewTransition>See all</Link></div>
         {due.length
           ? <ul className="card rows">{due.map((t) => <TaskRow key={t.id} task={t} today={day} compact />)}</ul>
           : <Empty><p>No tasks for today.</p><Link className="button quiet" to="/new">Add a task</Link></Empty>}
@@ -54,6 +59,7 @@ export function Home({ user }: { user: User }) {
           {next.length ? <ul className="card rows">{next.map((t) => <TaskRow key={t.id} task={t} today={day} list={lists?.find((l) => l.id === t.listId)} />)}</ul>
             : <Empty><p>Nothing planned after today.</p></Empty>}
         </section>)}
+      </div>
     </div>
   );
 }

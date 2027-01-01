@@ -1,4 +1,5 @@
 import { api } from './api';
+import { glide } from './motion';
 
 export type Theme = 'light' | 'dark' | 'system';
 
@@ -15,6 +16,16 @@ export function applyTheme(theme = getTheme()) {
   const dark = theme === 'dark' || (theme === 'system' && darkMode.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0F1222' : '#F6F7FC');
+}
+/** Opens the new theme as a circle from the button that was pressed. */
+export async function switchTheme(from?: Element) {
+  const next: Theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  const r = from?.getBoundingClientRect();
+  const x = r ? r.left + r.width / 2 : innerWidth / 2, y = r ? r.top + r.height / 2 : innerHeight / 2;
+  const view = await glide(() => setTheme(next), 'theme');
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  if (view) document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+    { duration: 520, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' });
 }
 export function setTheme(theme: Theme) { saved.set('theme', theme); applyTheme(theme); }
 darkMode.addEventListener('change', () => applyTheme());

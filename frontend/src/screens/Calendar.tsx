@@ -1,15 +1,25 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { useWeekGrid, useLists, useTasks, useToday } from '../data';
+import { useLists, useMoveTask, useTasks, useToday, useRoomy } from '../data';
 import { addDays, dayLabel, format, timeLabel, weekOf } from '../dates';
-import { Empty, Icon, Status } from '../ui';
+import { glide } from '../motion';
+import { Empty, Icon, Status, toast } from '../ui';
 
 export function Calendar() {
   const now = useToday();
   const tasks = useTasks();
   const lists = useLists().data;
   const [day, setDay] = useState(now);
-  const grid = useWeekGrid();
+  const grid = useRoomy();
+  const move = useMoveTask();
+  const [drag, setDrag] = useState<{ id: string; over?: string } | null>(null);
+  const drop = (id: string, to: string) => {
+    const from = tasks.data?.find((t) => t.id === id)?.dueDate;
+    setDrag(null);
+    if (!from || from === to) return;
+    glide(() => move.mutate({ id, dueDate: to }));
+    toast(`Moved to ${dayLabel(to, now).replace(/^(T|Y)/, (c) => c.toLowerCase())}`, { label: 'Undo', run: () => glide(() => move.mutate({ id, dueDate: from })) });
+  };
   const due = tasks.data?.filter((t) => t.dueDate === day);
   const busy = new Set(tasks.data?.map((t) => t.dueDate));
   return (
@@ -19,8 +29,8 @@ export function Calendar() {
           <h1 className="page-title">{format(day, { month: 'long', year: 'numeric' })}</h1>
           <div className="week-nav">
             {day !== now && <button type="button" className="text-button" onClick={() => setDay(now)}>Today</button>}
-            <button type="button" className="icon-button" aria-label="Previous week" onClick={() => setDay(addDays(day, -7))}><Icon name="prev" weight={2.2} /></button>
-            <button type="button" className="icon-button" aria-label="Next week" onClick={() => setDay(addDays(day, 7))}><Icon name="next" weight={2.2} /></button>
+            <button type="button" className="icon-button" aria-label="Previous week" onClick={() => glide(() => setDay(addDays(day, -7)))}><Icon name="prev" weight={2.2} /></button>
+            <button type="button" className="icon-button" aria-label="Next week" onClick={() => glide(() => setDay(addDays(day, 7)))}><Icon name="next" weight={2.2} /></button>
           </div>
         </div>
         {!grid && <div className="week">
@@ -33,10 +43,15 @@ export function Calendar() {
       </header>
       {grid ? (tasks.data ? (
         <div className="week-grid">{weekOf(day).map((d) => (
-          <section key={d} className={d === now ? 'now' : undefined} aria-label={format(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
+          <section key={d} className={`${d === now ? 'now' : ''}${drag?.over === d ? ' over' : ''}`}
+            onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (drag.over !== d) setDrag({ ...drag, over: d }); }}
+            onDrop={(e) => { e.preventDefault(); if (drag) drop(drag.id, d); }}
+            aria-label={format(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
             <h2><span>{format(d, { weekday: 'short' })}</span><b>{Number(d.slice(8))}</b></h2>
             <ul>{tasks.data.filter((t) => t.dueDate === d).map((t) => (
-              <li key={t.id}><Link to={`/tasks/${t.id}`} className={`event list-${lists?.find((l) => l.id === t.listId)?.color ?? 'slate'}${t.completedAt ? ' done' : ''}`}>
+              <li key={t.id} style={{ '--vt': `task-${t.id}` } as CSSProperties} data-row={t.id} className={drag?.id === t.id ? 'dragging' : undefined}
+                draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title); setDrag({ id: t.id }); }} onDragEnd={() => setDrag(null)}>
+                <Link draggable={false} viewTransition to={`/tasks/${t.id}`} className={`event list-${lists?.find((l) => l.id === t.listId)?.color ?? 'slate'}${t.completedAt ? ' done' : ''}`}>
                 <strong>{t.title}</strong><small>{t.dueTime ? timeLabel(t.dueTime) : 'Any time'}{t.completedAt && <span className="sr">, done</span>}</small></Link></li>))}</ul>
             <Link className="day-add" to={`/new?date=${d}`} aria-label={`Add task on ${format(d, { weekday: 'long', day: 'numeric', month: 'long' })}`}><Icon name="plus" size={20} /></Link>
           </section>))}
