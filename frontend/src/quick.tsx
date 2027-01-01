@@ -60,7 +60,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const q = text.trim().toLowerCase();
 
   const items = useMemo<Item[]>(() => {
-    const go = (to: string) => () => { onClose(); navigate(to, { viewTransition: true }); };
+    const go = (to: string) => () => { onClose(); navigate(to); };
     const actions: Item[] = [
       { id: 'home', icon: 'home', label: 'Go to Home', run: go('/') },
       { id: 'tasks', icon: 'tasks', label: 'Go to Tasks', run: go('/tasks') },

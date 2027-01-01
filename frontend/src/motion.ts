@@ -34,6 +34,10 @@ function scatter(x: number, y: number, count: number, reach: number, ms: number)
     ], { duration: ms * (0.8 + Math.random() * 0.4), easing: 'cubic-bezier(0.15, 0.8, 0.4, 1)' }).finished.finally(() => dot.remove());
   }
 }
+/** A quick squeeze of the box being ticked. */
+export function bump(el: Element) {
+  if (!calm()) el.animate([{}, { transform: 'scale(0.78)', offset: 0.35 }, {}], { duration: 260, easing: 'ease-out' });
+}
 /** A small pop where something was ticked. */
 export function spark(el: Element) {
   if (calm()) return;

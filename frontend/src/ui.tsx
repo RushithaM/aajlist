@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, NavLink, useLocation, useNavigate, useViewTransitionState } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import type { List, Task } from './api';
-import { client, useDesktop, useMe, useRoomy, useToggleTask, type Summary } from './data';
+import { client, useDesktop, useMe, useToggleTask, type Summary } from './data';
 import { Bell } from './Bell';
-import { calm, celebrate, glide, spark } from './motion';
+import { bump, calm, celebrate, glide, spark } from './motion';
 import { addDays, dayLabel, format, timeLabel, type Day } from './dates';
 import { MOD, openSearch } from './search';
 import scene from './scene.svg?raw';
@@ -40,7 +40,7 @@ export function Icon({ name, size = 22, weight = 1.9 }: { name: keyof typeof ICO
 
 export function Check({ done, label, onToggle }: { done: boolean; label: string; onToggle: (el: Element) => void }) {
   return (
-    <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={`Done: ${label}`} onClick={(e) => onToggle(e.currentTarget)}>
+    <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={`Done: ${label}`} onClick={(e) => { if (!done) bump(e.currentTarget.firstElementChild!); onToggle(e.currentTarget); }}>
       <span><Icon name="check" size={18} weight={3} /></span>
     </button>
   );
@@ -91,9 +91,9 @@ export function useTick(task: Task, today: string) {
   return { done, tick };
 }
 
-/** Counts up or down to a new value. */
+/** Shows its value at once, and counts only when the value changes on screen. */
 export function Count({ value }: { value: number }) {
-  const [shown, setShown] = useState(calm() ? value : 0);
+  const [shown, setShown] = useState(value);
   const from = useRef(shown);
   useEffect(() => {
     if (calm()) { setShown(value); return; }
@@ -120,15 +120,12 @@ function whenLabel(task: Task, today: Day, withDay?: boolean) {
 }
 
 export function TaskRow({ task, list, today, tag, withDay, selected }: { task: Task; list?: List; today: string; tag?: boolean; withDay?: boolean; selected?: boolean }) {
-  const roomy = useRoomy();
-  const to = `/tasks/${task.id}`;
-  const opening = useViewTransitionState(to) && !roomy;
   const { done, tick } = useTick(task, today);
   return (
     <li className={`row${done ? ' done' : ''}${selected ? ' selected' : ''}`} data-row={task.id} style={{ '--vt': `task-${task.id}` } as CSSProperties}>
       <Check done={done} label={task.title} onToggle={tick} />
-      <Link to={to} viewTransition={!roomy} aria-current={selected || undefined}>
-        <strong style={opening ? { viewTransitionName: 'task-title' } : undefined}><span className="strike">{task.title}</span></strong>
+      <Link to={`/tasks/${task.id}`} aria-current={selected || undefined}>
+        <strong><span className="strike">{task.title}</span></strong>
         {list && <small><i className={`dot list-${list.color}`} />{list.name}</small>}
       </Link>
       {tag && <PriorityTag value={task.priority} />}
@@ -155,7 +152,7 @@ export function Stat({ icon, label, value, note, tone, to, small }: { icon: Icon
     ? <><Icon name={icon} /><strong>{value}</strong><small>{label}</small></>
     : <><span className="stat-icon"><Icon name={icon} size={21} weight={2} /></span><span><span>{label}</span><strong>{value}</strong><small>{note}</small></span></>;
   const look = `stat ${tone}${small ? ' small' : ''}`;
-  return to ? <Link className={look} to={to} viewTransition>{inside}</Link> : <div className={look}>{inside}</div>;
+  return to ? <Link className={look} to={to}>{inside}</Link> : <div className={look}>{inside}</div>;
 }
 
 /** Tasks finished on each day of this week. */
@@ -164,9 +161,9 @@ export function WeekBars({ summary, day }: { summary: Summary; day: Day }) {
   const top = Math.max(1, ...week.map((d) => perDay.get(d) ?? 0));
   return (
     <div className="bars" role="img" aria-label={`Tasks done each day: ${week.filter((d) => d <= day).map((d) => `${format(d, { weekday: 'long' })} ${perDay.get(d) ?? 0}`).join(', ')}`}>
-      {week.map((d, i) => { const n = perDay.get(d) ?? 0; return (
+      {week.map((d) => { const n = perDay.get(d) ?? 0; return (
         <div key={d} title={`${format(d, { weekday: 'long' })}: ${d > day ? 'not yet' : `${n} done`}`} className={d === day ? 'now' : undefined}>
-          <span>{d > day ? '' : n}</span><i className={n ? undefined : 'none'} style={{ '--h': n / top, animationDelay: `${i * 50}ms` } as CSSProperties} /><small>{format(d, { weekday: 'short' })}</small></div>); })}
+          <span>{d > day ? '' : n}</span><i className={n ? undefined : 'none'} style={{ '--h': n / top } as CSSProperties} /><small>{format(d, { weekday: 'short' })}</small></div>); })}
     </div>
   );
 }
@@ -189,8 +186,8 @@ export function Tabs() {
   return (
     <nav className="tabs" aria-label="Main">
       {TABS.map((t) => t
-        ? <NavLink key={t[0]} to={t[0]} end viewTransition className={({ isActive }) => (isActive || (t[0] === '/profile' && pathname === '/lists') ? 'active' : undefined)}><Icon name={t[1]} />{t[2]}</NavLink>
-        : <Link key="new" to="/new" viewTransition className="add" aria-label="Add task"><Icon name="plus" size={25} weight={2.1} /></Link>)}
+        ? <NavLink key={t[0]} to={t[0]} end className={({ isActive }) => (isActive || (t[0] === '/profile' && pathname === '/lists') ? 'active' : undefined)}><Icon name={t[1]} />{t[2]}</NavLink>
+        : <Link key="new" to="/new" className="add" aria-label="Add task"><Icon name="plus" size={25} weight={2.1} /></Link>)}
     </nav>
   );
 }
@@ -222,7 +219,7 @@ export function Head({ title, sub, back, actions, children }: { title: ReactNode
       <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
       {actions ?? <button type="button" className="search-button" onClick={openSearch}><Icon name="search" size={19} /><span className="grow">Search tasks and lists</span><kbd>{MOD}K</kbd></button>}
       <Bell />
-      {me && <Link to="/profile" viewTransition aria-label="Your profile"><Avatar name={me.name} /></Link>}
+      {me && <Link to="/profile" aria-label="Your profile"><Avatar name={me.name} /></Link>}
     </header>
   );
 }

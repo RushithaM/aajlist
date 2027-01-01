@@ -15,7 +15,7 @@ export function Welcome() {
         <Scene />
       </div>
       <div><h1>Plan today.<br />Finish today.</h1><p>A clean, calm place for your tasks, your calendar and your progress.</p></div>
-      <div className="welcome-actions"><Link className="button" to="/signup" viewTransition>Create account</Link><Link className="button line-button" to="/login" viewTransition>Log in</Link></div>
+      <div className="welcome-actions"><Link className="button" to="/signup">Create account</Link><Link className="button line-button" to="/login">Log in</Link></div>
     </main>
   );
 }

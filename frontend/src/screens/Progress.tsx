@@ -47,8 +47,8 @@ function Body({ day }: { day: Day }) {
       <section className="card heat">
         <div className="section-head"><h2>Your last {weeks.length} weeks</h2><span className="heat-key" aria-hidden="true">Less{[0, 1, 2, 3].map((n) => <i key={n} data-level={n} />)}More</span></div>
         <div className="heat-grid" role="img" aria-label={`${s.sum(weeks.flat())} tasks done in the last ${weeks.length} weeks`}>
-          {weeks.map((week, w) => week.map((d) => { const n = s.perDay.get(d) ?? 0; return (
-            <i key={d} title={d > day ? undefined : `${toDate(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${n} done`} data-level={d > day ? 'later' : Math.min(3, n)} style={{ animationDelay: `${w * 14}ms` }} />); }))}
+          {weeks.map((week) => week.map((d) => { const n = s.perDay.get(d) ?? 0; return (
+            <i key={d} title={d > day ? undefined : `${toDate(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}: ${n} done`} data-level={d > day ? 'later' : Math.min(3, n)} />); }))}
         </div>
       </section>
     </>

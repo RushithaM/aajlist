@@ -56,8 +56,8 @@ export function Profile({ user }: { user: User }) {
             <label>{tile('moon', 'sky')}<span className="grow">Appearance</span>
               <select value={theme} onChange={(e) => { const t = e.target.value as Theme; pickTheme(t); setTheme(t); }}>
                 <option value="light">Light</option><option value="dark">Dark</option><option value="system">Match device</option></select><Icon name="down" size={18} /></label>
-            <Link to="/lists" viewTransition>{tile('list', 'sand')}<span className="grow">Lists</span><small>{lists?.length}</small>{chevron}</Link>
-            {!isInstalled() && <Link to="/install" viewTransition>{tile('phone', 'sage')}<span className="grow">Install on your phone</span>{chevron}</Link>}
+            <Link to="/lists">{tile('list', 'sand')}<span className="grow">Lists</span><small>{lists?.length}</small>{chevron}</Link>
+            {!isInstalled() && <Link to="/install">{tile('phone', 'sage')}<span className="grow">Install on your phone</span>{chevron}</Link>}
           </div>
           {desktop && <div className="how-to"><InstallSteps /></div>}
         </div>
@@ -97,10 +97,10 @@ export function Lists() {
         <div className="list-cards">{lists.data.map((l) => (
           <div key={l.id} className={`list-card list-${l.color}`}>
             {desktop ? <button type="button" aria-pressed={l.id === picked?.id} onClick={() => pick(l.id)}>{card(l)}</button>
-              : <><Link to={`/tasks?list=${l.id}`} viewTransition>{card(l)}</Link><button type="button" className="list-edit" aria-label={`Edit ${l.name}`} onClick={() => setEditing(l)}><Icon name="edit" size={18} /></button></>}
+              : <><Link to={`/tasks?list=${l.id}`}>{card(l)}</Link><button type="button" className="list-edit" aria-label={`Edit ${l.name}`} onClick={() => setEditing(l)}><Icon name="edit" size={18} /></button></>}
           </div>))}</div>
         {desktop ? picked && <div className="lists-main">
-          <section className="card"><div className="section-head"><h2>{picked.name}</h2><Link to={`/tasks?list=${picked.id}`} viewTransition>Open list</Link></div>
+          <section className="card"><div className="section-head"><h2>{picked.name}</h2><Link to={`/tasks?list=${picked.id}`}>Open list</Link></div>
             {shown?.length ? <ul className="rows">{shown.map((t) => <TaskRow key={t.id} task={t} today={day} tag withDay />)}</ul> : <Empty><p>No tasks in this list yet.</p></Empty>}</section>
           <section className="card"><h2>Edit list</h2><ListForm key={picked.id + picked.name + picked.color} list={picked} /></section>
         </div> : <>

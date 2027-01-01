@@ -75,7 +75,7 @@ export function Calendar() {
               <ul>{shown.map((t) => (
                 <li key={t.id} style={{ '--vt': `task-${t.id}` } as CSSProperties} data-row={t.id} className={drag?.id === t.id ? 'dragging' : undefined}
                   draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title); setDrag({ id: t.id }); }} onDragEnd={() => setDrag(null)}>
-                  <Link draggable={false} viewTransition to={`/tasks/${t.id}`} title={t.title} className={`event list-${listOf(t)?.color ?? 'slate'}${t.completedAt ? ' done' : ''}`}>{t.title}{t.completedAt && <span className="sr">, done</span>}</Link></li>))}</ul>
+                  <Link draggable={false} to={`/tasks/${t.id}`} title={t.title} className={`event list-${listOf(t)?.color ?? 'slate'}${t.completedAt ? ' done' : ''}`}>{t.title}{t.completedAt && <span className="sr">, done</span>}</Link></li>))}</ul>
               {all.length > shown.length && <small>{all.length - shown.length} more</small>}
             </section>);
         })}</div>

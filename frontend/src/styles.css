@@ -281,7 +281,7 @@ textarea.input { height: auto; min-height: 76px; max-height: 220px; padding: 13p
 .heat-key { display: flex; align-items: center; gap: 5px; font-size: 13px !important; color: var(--mute) !important; font-weight: 400 !important; }
 .heat-key i { width: 14px; height: 14px; border-radius: 4px; }
 .heat-grid { margin-top: 16px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 16px); grid-auto-columns: minmax(0, 1fr); gap: 5px; }
-.heat-grid i { border-radius: 5px; animation: pop 0.4s var(--spring) backwards; }
+.heat-grid i { border-radius: 5px; }
 [data-level='0'] { background: var(--off); } [data-level='1'] { background: var(--pale); } [data-level='2'] { background: var(--mid); } [data-level='3'] { background: var(--p); }
 [data-level='later'] { border: 1px solid var(--line); }
 
@@ -544,7 +544,7 @@ kbd { min-width: 24px; padding: 2px 8px; border-radius: 7px; background: var(--t
   .card.rows { padding: 0 20px; }
   .tasks .row { min-height: 60px; }
   .panel { position: sticky; top: 24px; max-height: calc(100dvh - 48px); padding: 20px 22px 22px; overflow-y: auto; scrollbar-width: thin; }
-  .panel .detail { padding: 0; animation: panel-in 0.28s var(--ease); }
+  .panel .detail { padding: 0; }
   .panel .task-title { font-size: 24px; line-height: 34px; }
   .panel .detail-head { gap: 6px; }
   .panel .notes { font-size: 15px; line-height: 21px; }
@@ -703,7 +703,6 @@ kbd { min-width: 24px; padding: 2px 8px; border-radius: 7px; background: var(--t
 .check span { transition: background 0.18s, border-color 0.18s; }
 .check:hover span { border-color: var(--p); }
 .check[aria-checked='true'] path { stroke-dashoffset: 0; transition-delay: 0.07s; }
-.check[aria-checked='true'] span { animation: bump 0.42s var(--spring); }
 :is(.button, .choice, .icon-button, .tabs .add, .today-card, a.stat, .list-card > :first-child, .priorities button) { transition: transform 0.2s var(--spring), background 0.2s, color 0.2s, border-color 0.2s; }
 :is(.button, .choice, .tabs .add, .today-card, a.stat, .list-card > :first-child, .priorities button):active { transform: scale(0.97); }
 .icon-button:active { transform: scale(0.9); }
@@ -712,8 +711,6 @@ kbd { min-width: 24px; padding: 2px 8px; border-radius: 7px; background: var(--t
   :is(.icon-button, .line-button):hover { border-color: var(--mid); }
   a.stat:hover { transform: translateY(-2px); }
 }
-.bars i { animation: grow 0.7s var(--spring) backwards; transform-origin: bottom; }
-.meter i { animation: widen 0.8s var(--ease); transform-origin: left; }
 .ring circle + circle { transition: stroke-dasharray 0.9s var(--ease); }
 .spark { position: fixed; z-index: 9; pointer-events: none; }
 .toasts p { animation: toast-in 0.45s var(--spring); }
@@ -723,25 +720,12 @@ dialog, dialog::backdrop, [popover] { transition: opacity 0.18s, transform 0.3s 
   [popover]:popover-open { opacity: 0; transform: translateY(-8px) scale(0.98); }
 }
 @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
-@keyframes bump { 35% { transform: scale(0.78); } }
-@keyframes grow { from { transform: scaleY(0); } }
-@keyframes widen { from { transform: scaleX(0); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(24px) scale(0.94); } }
-@keyframes panel-in { from { opacity: 0; transform: translateX(14px); } }
 
-/* Moving between pages: the frame stays still, the page changes, and a task's title travels with it. */
+/* Pages change at once. Only tasks that move within a page glide to their new place. */
 .toasts { view-transition-name: toasts; }
-html:not([data-vt]) main { view-transition-name: page; }
-html:not([data-vt]) .sidebar { view-transition-name: sidebar; }
-html:not([data-vt]) .side-pill { view-transition-name: side-pill; }
-html:not([data-vt]) .tabs { view-transition-name: tabs; }
-html:not([data-vt]) h1.task-title { view-transition-name: task-title; width: fit-content; }
 html[data-vt='items'] [data-row] { view-transition-name: var(--vt); }
 ::view-transition-group(*) { animation-duration: 0.38s; animation-timing-function: var(--ease); }
-::view-transition-old(page) { animation: page-out 0.12s ease-in both; }
-::view-transition-new(page) { animation: page-in 0.3s var(--ease) 0.06s both; }
-@keyframes page-out { to { opacity: 0; } }
-@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
 html[data-vt='theme']::view-transition-old(root), html[data-vt='theme']::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 /* The calendar lists the chosen day twice, and a name may only move one thing. */

@@ -26,7 +26,7 @@ export function DayLine({ tasks, lists }: { tasks: Task[]; lists?: List[] }) {
       <div className="line-track">
         <i className="gone" style={{ width: place(now) }} />
         {timed.map((t) => (
-          <Link key={t.id} to={`/tasks/${t.id}`} viewTransition className={`stop${t.completedAt ? ' done' : ''}${Math.abs(hours(t.dueTime!) - now) < 0.5 ? ' under' : ''}`} style={{ left: place(hours(t.dueTime!)), '--at': place(hours(t.dueTime!)) } as CSSProperties}
+          <Link key={t.id} to={`/tasks/${t.id}`} className={`stop${t.completedAt ? ' done' : ''}${Math.abs(hours(t.dueTime!) - now) < 0.5 ? ' under' : ''}`} style={{ left: place(hours(t.dueTime!)), '--at': place(hours(t.dueTime!)) } as CSSProperties}
             aria-label={`${t.title}, ${timeLabel(t.dueTime!)}${t.completedAt ? ', done' : ''}`}>
             <span><i className={`dot list-${lists?.find((l) => l.id === t.listId)?.color ?? 'slate'}`} />{t.title}, {timeLabel(t.dueTime!)}</span></Link>))}
         <i className="now-mark" style={{ left: place(now) }} />

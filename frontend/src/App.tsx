@@ -65,7 +65,7 @@ function SignedIn({ user }: { user: User }) {
     return () => { removeEventListener('keydown', open); removeEventListener('open-search', show); };
   }, []);
   useKeys({
-    n: () => { const box = document.querySelector<HTMLInputElement>('[data-quick]'); if (box) box.focus(); else navigate('/new', { viewTransition: true }); },
+    n: () => { const box = document.querySelector<HTMLInputElement>('[data-quick]'); if (box) box.focus(); else navigate('/new'); },
     '/': openSearch,
   });
   const landing = <Navigate to={state?.from ?? '/'} replace />;

@@ -75,7 +75,7 @@ export function Tasks({ selected, panel }: { selected?: string; panel?: React.Re
   return (
     <div className="page tasks-page">
       <Head title={list ? list.name : 'My tasks'} sub={list ? `${s.open.filter((t) => t.listId === list.id).length} to do` : `${s.open.length} to do, ${s.done} done today`}>
-        <Link className="icon-button" to="/lists" viewTransition aria-label="Lists"><Icon name="list" size={20} /></Link>
+        <Link className="icon-button" to="/lists" aria-label="Lists"><Icon name="list" size={20} /></Link>
         <button type="button" className="icon-button" aria-label="Search tasks" aria-expanded={query !== null} onClick={() => setQuery(query === null ? '' : null)}><Icon name={query === null ? 'search' : 'close'} size={20} /></button>
       </Head>
       {query !== null && !desktop && <label className="search"><Icon name="search" size={19} />

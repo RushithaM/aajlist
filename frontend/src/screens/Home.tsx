@@ -23,7 +23,7 @@ export function Home({ user }: { user: User }) {
   const listOf = (id: string) => lists?.find((l) => l.id === id);
   const today = (
     <section className="home-today">
-      <div className="section-head"><h2>Today</h2><Link to="/tasks" viewTransition>See all</Link></div>
+      <div className="section-head"><h2>Today</h2><Link to="/tasks">See all</Link></div>
       {s.due.length
         ? <ul className="rows">{s.due.map((t) => <TaskRow key={t.id} task={t} today={day} {...(desktop && { tag: true, list: listOf(t.listId) })} />)}</ul>
         : <Empty><p>No tasks for today.</p><Link className="button quiet" to="/new">Add a task</Link></Empty>}
@@ -31,10 +31,10 @@ export function Home({ user }: { user: User }) {
 
   if (!desktop) return (
     <div className="stack home">
-      <header className="home-bar"><Brand /><Bell /><Link to="/profile" viewTransition aria-label="Your profile"><Avatar name={user.name} /></Link></header>
+      <header className="home-bar"><Brand /><Bell /><Link to="/profile" aria-label="Your profile"><Avatar name={user.name} /></Link></header>
       <div className="hello"><h1>{greeting()},<br />{first}</h1><p>{mood(s)}</p></div>
       <ReminderPrompt user={user} />
-      <Link to="/progress" viewTransition className="card today-card">
+      <Link to="/progress" className="card today-card">
         <Ring value={s.share} /><i className="rule" />
         <span className="grow"><strong>{doneLabel(s)}</strong><span>{leftLabel(s)}</span></span>
         <Icon name="next" size={20} weight={2} />
@@ -51,7 +51,7 @@ export function Home({ user }: { user: User }) {
       <ReminderPrompt user={user} />
       <div className="home-top">
         <section className="today-hero" aria-label="Today so far">
-          <div><Ring value={s.share} /><div><strong>{doneLabel(s)}</strong><p>{leftLabel(s)}</p>{next && <Link to={`/tasks/${next.id}`} viewTransition>Next one at {timeLabel(next.dueTime!)}</Link>}</div></div>
+          <div><Ring value={s.share} /><div><strong>{doneLabel(s)}</strong><p>{leftLabel(s)}</p>{next && <Link to={`/tasks/${next.id}`}>Next one at {timeLabel(next.dueTime!)}</Link>}</div></div>
           <Scene />
         </section>
         <div className="stats">
@@ -69,8 +69,8 @@ export function Home({ user }: { user: User }) {
       <div className="home-main">
         <div><div className="card">{today}</div><DayLine tasks={s.due} lists={lists} /></div>
         <div>
-          <section className="card"><div className="section-head"><h2>{format(day, { month: 'long', year: 'numeric' })}</h2><Link to="/calendar" viewTransition>Open calendar</Link></div><WeekStrip week={s.week} day={day} /></section>
-          <section className="card"><div className="section-head"><h2>This week</h2><Link to="/progress" viewTransition>Details</Link></div><p className="muted">{plural(s.weekTotal, 'task')} done</p><WeekBars summary={s} day={day} /></section>
+          <section className="card"><div className="section-head"><h2>{format(day, { month: 'long', year: 'numeric' })}</h2><Link to="/calendar">Open calendar</Link></div><WeekStrip week={s.week} day={day} /></section>
+          <section className="card"><div className="section-head"><h2>This week</h2><Link to="/progress">Details</Link></div><p className="muted">{plural(s.weekTotal, 'task')} done</p><WeekBars summary={s} day={day} /></section>
         </div>
       </div>
     </div>);
@@ -78,7 +78,7 @@ export function Home({ user }: { user: User }) {
 
 const WeekStrip = ({ week, day }: { week: Day[]; day: Day }) => (
   <div className="week-strip">{week.map((d) => (
-    <Link key={d} to={`/calendar?day=${d}`} viewTransition className={d === day ? 'now' : undefined} aria-label={format(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
+    <Link key={d} to={`/calendar?day=${d}`} className={d === day ? 'now' : undefined} aria-label={format(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
       <span>{format(d, { weekday: 'short' })}</span><b>{Number(d.slice(8))}</b></Link>))}</div>);
 
 function ReminderPrompt({ user }: { user: User }) {

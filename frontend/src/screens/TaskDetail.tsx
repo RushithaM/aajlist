@@ -29,7 +29,7 @@ export function TaskDetail({ taskId }: { taskId?: string }) {
   };
   const finished = task.steps.filter((s) => s.done).length;
   const actions = <>
-    <Link className="icon-button" to={`/tasks/${id}/edit`} viewTransition aria-label="Edit task"><Icon name="edit" size={20} /></Link>
+    <Link className="icon-button" to={`/tasks/${id}/edit`} aria-label="Edit task"><Icon name="edit" size={20} /></Link>
     <button type="button" className="icon-button overdue" aria-label="Delete task" onClick={() => setConfirming(true)}><Icon name="trash" size={20} /></button></>;
   const tags = <><span className="list-name"><i className={`dot list-${list?.color}`} />{list?.name}</span><PriorityTag value={task.priority} />{(done || late) && <span className={`tag tone-${done ? 'low' : 'high'}`}>{done ? 'Done' : 'Overdue'}</span>}</>;
   return (
