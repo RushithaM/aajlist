@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api, ApiError, type User } from '../api';
 import { setSession } from '../data';
-import { Brand, Icon, Ring, Scene, TopBar, useSlow } from '../ui';
+import { Brand, Icon, Ring, Scene, TopBar, usePageTitle, useSlow } from '../ui';
 
 export function Welcome() {
   return (
@@ -29,11 +29,24 @@ function AccountForm({ mode }: { mode: 'login' | 'signup' }) {
     onSuccess: setSession,
     onError: () => {},
   });
-  const error = submit.error as ApiError | null;
+  const [problem, setProblem] = useState<{ message: string; field?: string } | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const error = problem ?? (submit.error as ApiError | null);
+  const [email, setEmail] = useState<string>(state?.email ?? '');
+  usePageTitle(signup ? 'Create account' : 'Log in');
+  // The cursor goes to the box that needs fixing.
+  useEffect(() => { if (error) form.current?.querySelector<HTMLElement>(`[name="${error.field ?? 'password'}"]`)?.focus(); }, [error]);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = Object.fromEntries(new FormData(e.currentTarget));
-    submit.mutate(signup ? { ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : form);
+    const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    // Simple slips are caught here, so they do not use up tries on the server.
+    const wrong = signup && !v.name!.trim() ? { field: 'name', message: 'Enter your name.' }
+      : !/^\S+@\S+\.\S+$/.test(v.email!.trim()) ? { field: 'email', message: 'Enter a valid email address.' }
+      : !v.password ? { field: 'password', message: signup ? 'Choose a password.' : 'Enter your password.' }
+      : signup && v.password.length < 10 ? { field: 'password', message: 'Use at least 10 characters for your password.' } : null;
+    setProblem(wrong);
+    if (wrong) return;
+    submit.mutate(signup ? { ...v, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : v);
   };
   const invalid = (field: string) => (error?.field === field ? { 'aria-invalid': true, 'aria-describedby': 'form-error' } : {});
   const slow = useSlow(submit.isPending);
@@ -43,13 +56,13 @@ function AccountForm({ mode }: { mode: 'login' | 'signup' }) {
       <div className="account-main">
         <TopBar fallback="/"><Brand /></TopBar>
         <div className="account-card"><Scene /></div>
-        <form onSubmit={onSubmit} noValidate>
+        <form ref={form} onSubmit={onSubmit} noValidate>
           <div>
             <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
             <p className="muted">{signup ? 'It takes less than a minute.' : 'Log in to see what’s on for today.'}</p>
           </div>
           {signup && <label className="field">Name<input className="input" name="name" autoComplete="name" maxLength={60} {...invalid('name')} /></label>}
-          <label className="field">Email<input className="input" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" {...invalid('email')} /></label>
+          <label className="field">Email<input className="input" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} {...invalid('email')} /></label>
           <div className="field">
             <label htmlFor="password">Password</label>
             <div className="with-button">
@@ -58,12 +71,13 @@ function AccountForm({ mode }: { mode: 'login' | 'signup' }) {
               <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
             </div>
           </div>
-          {error && <p className="form-error" id="form-error" role="alert">{error.message}</p>}
+          {error && <p className="form-error" id="form-error" role="alert">{signup && submit.error && (submit.error as ApiError).status === 409 && !problem ? <>That email already has an account. <Link to="/login" replace state={{ ...state, email }}>Log in instead</Link></> : error.message}</p>}
           <button className="button" disabled={submit.isPending}>
             {submit.isPending ? (signup ? 'Creating account…' : 'Logging in…') : signup ? 'Create account' : 'Log in'}
           </button>
           {slow && <p className="muted" role="status">The server is waking up. This can take up to a minute.</p>}
-          <Link className="switch-mode" to={signup ? '/login' : '/signup'} replace state={state}>{signup ? 'I already have an account' : 'Create an account'}</Link>
+          <Link className="switch-mode" to={signup ? '/login' : '/signup'} replace state={{ ...state, email }}>{signup ? 'I already have an account' : 'Create an account'}</Link>
+          {signup && <p className="small-print">By creating an account you agree to how we <Link to="/privacy">handle your data</Link>.</p>}
         </form>
       </div>
     </main>

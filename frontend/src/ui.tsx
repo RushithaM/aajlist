@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import type { List, Task } from './api';
-import { client, useDesktop, useMe, useToggleTask, type Summary } from './data';
+import { client, missed, setDone, useDesktop, useMe, useTasks, type Summary } from './data';
 import { Bell } from './Bell';
-import { bump, calm, celebrate, glide, spark } from './motion';
-import { addDays, dayLabel, format, timeLabel, type Day } from './dates';
+import { bump, calm, celebrate, spark } from './motion';
+import { clearToast, onToast, toast, undoLast, type Toast } from './toast';
+import { addDays, dayLabel, format, timeLabel, toDay, type Day } from './dates';
 import { MOD, openSearch } from './search';
 import scene from './scene.svg?raw';
 import sprout from './sprout.svg?raw';
@@ -28,6 +29,7 @@ const ICONS = {
   moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
   phone: 'M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM11 18h2',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.400M17.3 17.3l1.4 1.400M18.7 5.3l-1.4 1.400M6.7 17.3l-1.4 1.4',
+  repeat: 'M17 3.5l3 3-3 3M20 6.5H9a5 5 0 0 0-5 5M7 20.5l-3-3 3-3M4 17.5h11a5 5 0 0 0 5-5', lock: 'M7 10.5h10a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 7 10.5zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5', download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
   menu: 'M4 7h16M4 12h16M4 17h16', alert: 'M12 4l9 16H3zM12 10v4M12 17h.01', logout: 'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9', down: 'M6 9l6 6 6-6',
   devices: 'M4 17V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2M3 17h9M14 10h6a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z',
   flame: 'M12 3c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2 .8-3.5 2-4.5.3 1.5 1 2.3 2 2.5C10 9 10.5 5.5 12 3z',
@@ -54,39 +56,29 @@ export function Switch({ on, label, onChange, disabled }: { on: boolean; label: 
   );
 }
 
-export function Choice<T extends string>({ label, options, value, onChange, tone }: {
-  label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; tone?: boolean;
-}) {
-  return (
-    <div className="choices" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" className={tone ? `choice tone-${o.value}` : 'choice'} aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}>{o.label}</button>
-      ))}
-    </div>
-  );
-}
-
 const PRIORITY = { high: 'High', medium: 'Medium', low: 'Low' };
 export const PriorityTag = ({ value }: { value: Task['priority'] }) => <span className={`tag tone-${value}`}>{PRIORITY[value]}</span>;
 
-/** Ticks a task: the mark draws first, then the row glides to its new place. */
+/** Ticks a task: it is saved at once, the mark draws, then the row glides to its new place. A second tap takes it back. */
 export function useTick(task: Task, today: string) {
-  const toggle = useToggleTask();
   const [showing, setShowing] = useState<boolean | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { setShowing(null); }, [task.completedAt]);
   const done = showing ?? !!task.completedAt;
+  const send = (value: boolean, wait: number) => setDone(task, value, wait).then((latest) => { if (mounted.current && latest && wait) setTimeout(() => mounted.current && setShowing(null), wait); return latest; })
+    .catch(() => { if (mounted.current) setShowing(null); return false; });
   const tick = (el: Element) => {
     const next = !done;
     setShowing(next);
-    const send = (value: boolean) => glide(() => toggle.mutate({ id: task.id, done: value }, { onSettled: () => setShowing(null) }));
-    if (!next) return void send(false);
-    spark(el);
+    if (!next) { clearToast(); return void send(false, 0); }
+    if (navigator.onLine) spark(el);
     const last = task.dueDate === today && !client.getQueryData<Task[]>(['tasks'])?.some((t) => t.id !== task.id && t.dueDate === today && !t.completedAt);
-    setTimeout(() => {
-      send(true);
-      if (last) { celebrate(); toast('That’s everything for today. Well done.'); }
-      else toast('Ticked off', { label: 'Undo', run: () => send(false) });
-    }, calm() ? 0 : 430);
+    send(true, calm() ? 0 : 430).then((saved) => {
+      if (!saved) return;
+      if (last) celebrate();
+      toast(last ? 'That’s everything for today. Well done.' : 'Ticked off', { label: 'Undo', run: () => void send(false, 0) });
+    });
   };
   return { done, tick };
 }
@@ -110,26 +102,30 @@ export function Count({ value }: { value: number }) {
 }
 
 /** The time for today and tomorrow, and the day for anything further away. */
-function whenLabel(task: Task, today: Day, withDay?: boolean) {
+function whenLabel(task: Task, today: Day, show?: 'day' | 'time') {
   const time = task.dueTime && timeLabel(task.dueTime);
   const near = task.dueDate === today || task.dueDate === addDays(today, 1);
-  if (near && !withDay) return time ?? 'Any time';
+  if (show === 'time' || (near && show !== 'day')) return time ?? 'Any time';
   if (task.dueDate < today) return dayLabel(task.dueDate, today);
   const day = near || task.dueDate > addDays(today, 6) ? dayLabel(task.dueDate, today) : format(task.dueDate, { weekday: 'short' });
   return time ? `${day}, ${time}` : day;
 }
 
-export function TaskRow({ task, list, today, tag, withDay, selected }: { task: Task; list?: List; today: string; tag?: boolean; withDay?: boolean; selected?: boolean }) {
+/** `show` always gives the day or only the time. Otherwise the row decides by how near the task is. */
+export function TaskRow({ task, list, today, tag, show, selected, actions, drag }: { task: Task; list?: List; today: string; tag?: boolean; show?: 'day' | 'time'; selected?: boolean; actions?: ReactNode; drag?: HTMLAttributes<HTMLLIElement> & { draggable: true } }) {
   const { done, tick } = useTick(task, today);
+  const { pathname, search } = useLocation();
+  const late = missed(task, today);
   return (
-    <li className={`row${done ? ' done' : ''}${selected ? ' selected' : ''}`} data-row={task.id} style={{ '--vt': `task-${task.id}` } as CSSProperties}>
+    <li {...drag} className={`row${done ? ' done' : ''}${selected ? ' selected' : ''}`} data-row={task.id} style={{ '--vt': `task-${task.id}` } as CSSProperties}>
       <Check done={done} label={task.title} onToggle={tick} />
-      <Link to={`/tasks/${task.id}`} aria-current={selected || undefined}>
+      <Link draggable={false} to={`/tasks/${task.id}${pathname.startsWith('/tasks') ? search : ''}`} aria-current={selected || undefined}>
         <strong><span className="strike">{task.title}</span></strong>
-        {list && <small><i className={`dot list-${list.color}`} />{list.name}</small>}
+        {(list || task.routineId) && <small>{list && <><i className={`dot list-${list.color}`} /><span>{list.name}</span></>}{task.routineId && <span className="repeats"><Icon name="repeat" size={13} /><span className="sr">Repeats</span></span>}</small>}
       </Link>
       {tag && <PriorityTag value={task.priority} />}
-      <span className="when">{whenLabel(task, today, withDay)}</span>
+      <span className={late ? 'when late' : 'when'}>{late && <span className="sr">Time passed, </span>}{whenLabel(task, today, show)}</span>
+      {actions}
     </li>
   );
 }
@@ -192,31 +188,38 @@ export function Tabs() {
   );
 }
 
+/** The name in the browser tab, and where the reader starts after moving to a new page. */
+export function usePageTitle(title: string) {
+  useEffect(() => { document.title = title ? `${title} | ${APP_NAME}` : APP_NAME; }, [title]);
+}
+
 /** Goes back to where the person came from, or to a sensible page if they opened a link directly. */
 export function useBack(fallback: string) {
   const navigate = useNavigate();
   return () => ((history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate(fallback, { replace: true }));
 }
 /** The bar above a page on phones. */
-export function TopBar({ title, fallback, icon = 'back', children }: { title?: string; fallback: string; icon?: 'back' | 'close'; children?: ReactNode }) {
+export function TopBar({ title, fallback, icon = 'back', onLeave, children }: { title?: string; fallback: string; icon?: 'back' | 'close'; onLeave?: () => boolean; children?: ReactNode }) {
   const back = useBack(fallback);
+  usePageTitle(title ?? '');
   return (
     <header className={icon === 'close' ? 'topbar centred' : 'topbar'}>
-      <button type="button" className="icon-button" aria-label={icon === 'back' ? 'Back' : 'Close'} onClick={back}><Icon name={icon} size={20} /></button>
-      {title ? <h1>{title}</h1> : <span className="grow" />}
+      <button type="button" className="icon-button" aria-label={icon === 'back' ? 'Back' : 'Close'} onClick={() => { if (!onLeave || onLeave()) back(); }}><Icon name={icon} size={20} /></button>
+      {title ? <h1 tabIndex={-1}>{title}</h1> : <span className="grow" />}
       {children}
     </header>
   );
 }
 
 /** The top of a page: a title with search, reminders and profile on computers, and a simpler bar on phones. */
-export function Head({ title, sub, back, actions, children }: { title: ReactNode; sub?: string; back?: string; actions?: ReactNode; children?: ReactNode }) {
+export function Head({ title, sub, back, actions, children }: { title: string; sub?: string; back?: string; actions?: ReactNode; children?: ReactNode }) {
   const desktop = useDesktop();
   const me = useMe().data;
-  if (!desktop) return back ? <TopBar title={title as string} fallback={back}>{children}</TopBar> : <header className="head"><h1>{title}</h1>{children}</header>;
+  usePageTitle(title);
+  if (!desktop) return back ? <TopBar title={title} fallback={back}>{children}</TopBar> : <header className="head"><h1 tabIndex={-1}>{title}</h1>{children}</header>;
   return (
     <header className="head">
-      <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+      <div><h1 tabIndex={-1}>{title}</h1>{sub && <p>{sub}</p>}</div>
       {actions ?? <button type="button" className="search-button" onClick={openSearch}><Icon name="search" size={19} /><span className="grow">Search tasks and lists</span><kbd>{MOD}K</kbd></button>}
       <Bell />
       {me && <Link to="/profile" aria-label="Your profile"><Avatar name={me.name} /></Link>}
@@ -224,13 +227,23 @@ export function Head({ title, sub, back, actions, children }: { title: ReactNode
   );
 }
 
-/** A window over the page, for forms. Escape closes it. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+let opener: { el: Element; label: string } | null = null;
+/** Notes what was pressed, because forms on computers are pages and the button may be drawn again afterwards. */
+addEventListener('click', (e) => { const el = (e.target as Element).closest?.('a, button'); if (el && !el.closest('dialog')) opener = { el, label: el.getAttribute('aria-label') ?? el.textContent ?? '' }; }, true);
+const focusOpener = () => {
+  if (!opener || document.querySelector('dialog[open]') || (document.activeElement && !document.activeElement.matches('body, h1'))) return;
+  const again = opener.el.isConnected ? opener.el : [...document.querySelectorAll('main a, main button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === opener!.label);
+  ((again ?? document.querySelector('h1')) as HTMLElement | null)?.focus();
+};
+
+/** A window over the page, for forms. Escape closes it, and focus goes back to what opened it. `onLeave` can stop it closing. */
+export function Sheet({ title, onClose, onLeave, children }: { title: string; onClose: () => void; onLeave?: () => boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => () => void setTimeout(focusOpener, 60), []);
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLElement>('[data-first]')?.focus(); }, []);
   return (
-    <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose}>
-      <header><h2>{title}</h2><button type="button" className="icon-button" aria-label="Close" onClick={() => ref.current?.close()}><Icon name="close" size={20} /></button></header>
+    <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose} onCancel={(e) => { if (e.target === ref.current && onLeave && !onLeave()) e.preventDefault(); }}>
+      <header><h2>{title}</h2><button type="button" className="icon-button" aria-label="Close" onClick={() => { if (!onLeave || onLeave()) ref.current?.close(); }}><Icon name="close" size={20} /></button></header>
       {children}
     </dialog>
   );
@@ -252,8 +265,8 @@ export function useSlow(waiting: boolean) {
   return slow;
 }
 
-export function Confirm({ open, title, action, onConfirm, onClose, children }: {
-  open: boolean; title: string; action: string; onConfirm: () => void; onClose: () => void; children?: ReactNode;
+export function Confirm({ open, title, action, onConfirm, onClose, children, more }: {
+  open: boolean; title: string; action: string; onConfirm: () => void; onClose: () => void; children?: ReactNode; more?: { action: string; run: () => void };
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (open) ref.current?.showModal(); else ref.current?.close(); }, [open]);
@@ -261,28 +274,46 @@ export function Confirm({ open, title, action, onConfirm, onClose, children }: {
     <dialog ref={ref} onClose={onClose} aria-labelledby="confirm-title">
       <h2 id="confirm-title">{title}</h2>
       {children}
-      <div className="dialog-actions">
-        <button type="button" className="button quiet" onClick={onClose}>Cancel</button>
+      <div className={more ? 'dialog-actions stacked' : 'dialog-actions'}>
+        {!more && <button type="button" className="button quiet" onClick={onClose}>Cancel</button>}
         <button type="button" className="button danger" onClick={onConfirm}>{action}</button>
+        {more && <><button type="button" className="button soft-danger" onClick={more.run}>{more.action}</button><button type="button" className="button quiet" onClick={onClose}>Cancel</button></>}
       </div>
     </dialog>
   );
 }
 
-type Action = { label: string; run: () => void };
-type Toast = { message: string; action?: Action; key: number };
-let show: (toast: Toast) => void = () => {};
-export const toast = (message: string, action?: Action) => show({ message, action, key: Date.now() });
+export { toast };
 export function Toasts() {
   const [current, setCurrent] = useState<Toast | null>(null);
-  useEffect(() => { show = setCurrent; }, []);
+  const [held, hold] = useState(false);
   useEffect(() => {
-    if (!current) return;
-    const t = setTimeout(() => setCurrent(null), 5000);
+    onToast((t) => { setCurrent(t); hold(false); });
+    const undo = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || (e.target as Element).closest?.('input, textarea')) return;
+      if (undoLast()) e.preventDefault();
+    };
+    addEventListener('keydown', undo);
+    return () => removeEventListener('keydown', undo);
+  }, []);
+  // Waits while someone is reaching for the button.
+  useEffect(() => {
+    if (!current || held) return;
+    const t = setTimeout(() => setCurrent(null), current.action ? 7000 : 5000);
     return () => clearTimeout(t);
-  }, [current]);
+  }, [current, held]);
   return (
-    <div className="toasts" role="status">{current && <p key={current.key}><span className="grow">{current.message}</span>
-      {current.action && <button type="button" onClick={() => { current.action!.run(); setCurrent(null); }}>{current.action.label}</button>}</p>}</div>
+    <div className="toasts" role="status" onPointerEnter={() => hold(true)} onPointerLeave={() => hold(false)} onFocus={() => hold(true)} onBlur={() => hold(false)}>{current && <p key={current.key}><span className="grow">{current.message}</span>
+      {current.action && <button type="button" onClick={() => { const { run } = current.action!; clearToast(); run(); }}>{current.action.label}</button>}</p>}</div>
   );
+}
+
+/** Says plainly that nothing can be saved, and how old the tasks on screen are. */
+export function OfflineBar() {
+  const online = useSyncExternalStore((change) => { addEventListener('online', change); addEventListener('offline', change); return () => { removeEventListener('online', change); removeEventListener('offline', change); }; }, () => navigator.onLine);
+  const tasks = useTasks();
+  if (online) return null;
+  const at = tasks.dataUpdatedAt ? new Date(tasks.dataUpdatedAt) : null;
+  const when = at && (at.toDateString() === new Date().toDateString() ? timeLabel(`${at.getHours()}:${at.getMinutes()}`) : dayLabel(toDay(at)));
+  return <p className="offline" role="status">You’re offline, so changes can’t be saved.{when && ` Showing your tasks from ${when}.`}</p>;
 }

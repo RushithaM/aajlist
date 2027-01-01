@@ -1,12 +1,15 @@
 export type User = { id: string; email: string; name: string; timezone: string; remindersEnabled: boolean };
 export type Priority = 'low' | 'medium' | 'high';
 export type Step = { id: string; title: string; done: boolean };
-export type List = { id: string; name: string; color: string };
+/** `open` counts a repeating task once. `done` and `total` count every task, however old. */
+export type List = { id: string; name: string; color: string; open: number; done: number; total: number };
+export type Routine = { id: string; title: string; freq: 'week' | 'month'; days: number[]; starts: string; ends: string | null; countFrom: number | null };
+export type RoutineInput = Omit<TaskInput, 'dueDate'> & { starts: string; repeat: { freq: 'week' | 'month'; days: number[]; ends: string | null; countFrom: number | null } };
 export type Stat = { day: string; listId: string; count: number };
 export type TaskInput = {
   title: string; notes: string; dueDate: string; dueTime: string | null; priority: Priority; listId: string; remind: boolean;
 };
-export type Task = TaskInput & { id: string; completedAt: string | null; steps: Step[] };
+export type Task = TaskInput & { id: string; completedAt: string | null; steps: Step[]; routineId: string | null; occurrence: string | null };
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly field?: string) { super(message); }

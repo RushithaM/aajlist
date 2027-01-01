@@ -6,10 +6,11 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { App } from './App';
-import { client } from './data';
+import { client, openLastSeen } from './data';
 import { applyTheme } from './device';
 
 applyTheme();
+openLastSeen();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
 const router = createBrowserRouter([{ path: '*', element: <App /> }]);

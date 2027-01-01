@@ -1,47 +1,62 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 import { useNavigate } from 'react-router';
 import type { List } from './api';
-import { useLists, useSaveTask, useTasks, useToday } from './data';
+import { plural, useLists, useSaveRoutine, useSaveTask, useTasks, useToday } from './data';
 import { dayLabel } from './dates';
 import { saved, switchTheme } from './device';
-import { parseTask, type Parsed } from './parse';
+import { parseTask, repeatLabel, type Parsed, type Part } from './parse';
 import { Icon, toast, type IconName } from './ui';
 
+const clock = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-/** What was understood from the sentence, so nothing is filed by surprise. */
-export const Found = ({ parsed }: { parsed: Parsed }) => (
-  <span className="found" role="status">{parsed.found.map((f) => <span key={f.kind} className={`chip ${f.kind.startsWith('list-') ? f.kind : ''} tone-${f.kind}`}>{f.label}</span>)}</span>
+/** Reads a sentence, and remembers which parts the person took back. Those return when the text is emptied. */
+export function useParsed(text: string, lists: List[], day: string) {
+  const [skip, setSkip] = useState<ReadonlySet<Part>>(new Set());
+  useEffect(() => { if (!text && skip.size) setSkip(new Set()); }, [text, skip]);
+  return { parsed: parseTask(text, lists, day, { skip, clock: clock() }), takeBack: (part: Part) => setSkip(new Set([...skip, part])) };
+}
+
+/** What was understood from the sentence, so nothing is filed by surprise. Pressing one puts its words back in the title. */
+export const Found = ({ parsed, onTakeBack, title }: { parsed: Parsed; onTakeBack?: (part: Part) => void; title?: boolean }) => (
+  <span className="found" role="status">
+    {title && parsed.found.some((f) => f.part) && parsed.title && <span className="found-title">“{parsed.title}”</span>}
+    {parsed.found.map((f) => { const look = `chip ${f.kind.startsWith('list-') ? f.kind : ''} tone-${f.kind}`; return f.part && onTakeBack
+      ? <button key={f.kind} type="button" className={look} aria-label={`${f.label}. Remove`} onClick={() => onTakeBack(f.part!)}>{f.label}<Icon name="close" size={12} weight={2.4} /></button>
+      : <span key={f.kind} className={look}>{f.label}</span>; })}</span>
 );
 
 export function useQuickSave() {
   const lists = useLists().data;
   const day = useToday();
-  const save = useSaveTask();
+  const save = useSaveTask(), repeat = useSaveRoutine();
   const navigate = useNavigate();
   const pick = (p: Parsed, all: List[]) => p.listId ?? all.find((l) => l.id === saved.get('last-list'))?.id ?? all[0]?.id;
   return {
-    lists: lists ?? [], day, pending: save.isPending,
+    lists: lists ?? [], day, pending: save.isPending || repeat.isPending,
     add(parsed: Parsed, done?: () => void) {
       const listId = lists && pick(parsed, lists);
       if (!parsed.title || !listId) return;
-      save.mutate({ title: parsed.title.slice(0, 200), notes: '', dueDate: parsed.dueDate ?? day, dueTime: parsed.dueTime ?? null, priority: parsed.priority ?? 'medium', listId, remind: true }, {
-        onSuccess: (task) => { done?.(); toast(`Added for ${dayLabel(task.dueDate, day).replace(/^T/, 't')}`, { label: 'Open', run: () => navigate(`/tasks/${task.id}`) }); },
-      });
+      const base = { title: parsed.title.slice(0, 200), notes: '', dueTime: parsed.dueTime ?? null, priority: parsed.priority ?? 'medium' as const, listId, remind: true };
+      const onError = (err: Error) => toast(err.message);
+      const added = (id?: string | null) => { done?.(); toast(addedMessage(parsed.dueDate ?? day, day, parsed.repeat && repeatLabel(parsed.repeat, day)), id ? { label: 'Open', run: () => navigate(`/tasks/${id}`) } : undefined); };
+      if (parsed.repeat) repeat.mutate({ ...base, starts: parsed.dueDate ?? day, repeat: { ...parsed.repeat, countFrom: null } }, { onSuccess: (r) => added(r.taskId), onError });
+      else save.mutate({ ...base, dueDate: parsed.dueDate ?? day }, { onSuccess: (task) => added(task.id), onError });
     },
   };
 }
+export const addedMessage = (date: string, day: string, repeats?: string) => (repeats ? `Added. ${repeats}` : `Added for ${dayLabel(date, day).replace(/^(T|Y)/, (c) => c.toLowerCase())}`);
 
 export function QuickAdd() {
   const quick = useQuickSave();
   const [text, setText] = useState('');
-  const parsed = parseTask(text, quick.lists, quick.day);
+  const { parsed, takeBack } = useParsed(text, quick.lists, quick.day);
   const submit = (e: FormEvent) => { e.preventDefault(); if (!quick.pending) quick.add(parsed, () => setText('')); };
   return (
     <form className="quick" onSubmit={submit}>
       <Icon name="plus" size={20} weight={2.1} />
-      <input aria-label="Add a task in your own words" data-quick placeholder="Add a task, like “Call mom tomorrow 6pm”" value={text} onChange={(e) => setText(e.target.value)} />
-      <Found parsed={parsed} />
-      {text ? <button className="button small" disabled={!parsed.title || quick.pending}>Add</button> : <kbd>N</kbd>}
+      <input aria-label="Add a task in your own words" data-quick placeholder="Add a task, like “Call mom tomorrow 6pm”" maxLength={250} value={text} onChange={(e) => setText(e.target.value)} />
+      <Found parsed={parsed} onTakeBack={takeBack} title />
+      {text ? <button className="button small" disabled={!parsed.title || quick.pending}>{quick.pending ? 'Adding…' : 'Add'}</button> : <kbd>N</kbd>}
     </form>
   );
 }
@@ -72,11 +87,17 @@ export function Palette({ onClose }: { onClose: () => void }) {
       { id: 'profile', icon: 'profile', label: 'Open profile', run: go('/profile') },
     ];
     if (!q) return actions;
-    const found = (tasks ?? []).filter((t) => t.title.toLowerCase().includes(q)).sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt)).slice(0, 6)
-      .map<Item>((t) => ({ id: t.id, icon: t.completedAt ? 'check' : 'tasks', label: t.title, hint: t.completedAt ? 'Done' : dayLabel(t.dueDate, quick.day), run: go(`/tasks/${t.id}`) }));
-    const parsed = parseTask(text, quick.lists, quick.day);
+    const seen = new Set<string>();
+    const matches = (tasks ?? []).filter((t) => `${t.title}\n${t.notes}`.toLowerCase().includes(q)).sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt))
+      // One line for a repeating task, not one for every day.
+      .filter((t) => t.completedAt || !t.routineId || (!seen.has(t.routineId) && seen.add(t.routineId)));
+    const found = matches.slice(0, 6)
+      .map<Item>((t) => ({ id: t.id, icon: t.completedAt ? 'check' : t.routineId ? 'repeat' : 'tasks', label: t.title, hint: t.completedAt ? 'Done' : dayLabel(t.dueDate, quick.day), run: go(`/tasks/${t.id}`) }));
+    const all: Item[] = matches.length > 6 ? [{ id: 'all', icon: 'search', label: `See all ${matches.length} matches`, run: go(`/tasks?q=${encodeURIComponent(text.trim())}`) }] : [];
+    const inLists = quick.lists.filter((l) => l.name.toLowerCase().includes(q)).map<Item>((l) => ({ id: l.id, icon: 'list', label: l.name, hint: `List, ${plural(l.open, 'task')} to do`, run: go(`/tasks?list=${l.id}`) }));
+    const parsed = parseTask(text, quick.lists, quick.day, { clock: clock() });
     const add: Item[] = parsed.title ? [{ id: 'add', icon: 'plus', label: `Add “${parsed.title}”`, parsed, run: () => quick.add(parsed, onClose) }] : [];
-    return [...found, ...actions.filter((a) => a.label.toLowerCase().includes(q)), ...add];
+    return [...inLists, ...found, ...all, ...actions.filter((a) => a.label.toLowerCase().includes(q)), ...add];
   }, [q, text, tasks, quick.lists, quick.day]); // eslint-disable-line
 
   const active = Math.min(at, items.length - 1);

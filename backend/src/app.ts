@@ -7,6 +7,7 @@ import type { Config } from './config.js';
 import type { Db } from './db.js';
 import { AppError } from './errors.js';
 import { pushRoutes } from './reminders.js';
+import { routineRoutes } from './routines.js';
 import { taskRoutes } from './tasks.js';
 
 export async function buildApp(db: Db, config: Config, logger = false) {
@@ -18,7 +19,10 @@ export async function buildApp(db: Db, config: Config, logger = false) {
 
   app.setErrorHandler((err: any, req, reply) => {
     if (err instanceof AppError) return reply.code(err.statusCode).send({ error: err.message, field: err.field });
-    if (err.statusCode === 429) return reply.code(429).send({ error: 'Too many requests. Wait a little and try again.' });
+    if (err.statusCode === 429) {
+      const minutes = Math.ceil(Number(reply.getHeader('retry-after') ?? 60) / 60);
+      return reply.code(429).send({ error: `Too many tries. Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} and try again.` });
+    }
     if (err.statusCode >= 400 && err.statusCode < 500) return reply.code(err.statusCode).send({ error: 'That request is not valid.' });
     req.log.error(err);
     return reply.code(500).send({ error: 'Something went wrong on our side. Try again.' });
@@ -40,6 +44,7 @@ export async function buildApp(db: Db, config: Config, logger = false) {
   await app.register(async (signedIn) => {
     signedIn.addHook('preHandler', requireUser(db, config));
     taskRoutes(signedIn, db);
+    routineRoutes(signedIn, db);
     pushRoutes(signedIn, db, config);
   });
   return app;

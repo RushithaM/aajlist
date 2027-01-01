@@ -61,6 +61,7 @@ The database tables and the keys for sending reminders are created when the back
 | `N` | Add a task in plain words, such as `Pay rent tomorrow 5pm #personal !high` |
 | `J` / `K` or arrows | Move through the tasks |
 | `X` | Tick off the selected task |
+| `⌘Z` or `Ctrl Z` | Undo the last change |
 
 In the calendar, drag a task to another day to move it.
 
@@ -70,15 +71,17 @@ In the calendar, drag a task to another day to move it.
 - **Reminders** go out 10 minutes before a task with a time, and at 8:00 in the morning for a task without one. On iPhone the app must be on the Home Screen first.
 - **Render's free plan sleeps** after 15 quiet minutes. The first visit then takes about a minute, and reminders are not sent while it sleeps.
 - **Animations** switch off when the device asks for less motion.
-- **Offline**, the app opens but needs a connection to show or change tasks.
+- **Offline**, the app shows the tasks it last loaded, and says that changes need a connection. Logging out removes them from the device.
+- **Repeating tasks** are kept in `routines`. Their days are made up to a year ahead as ordinary tasks, so one day can be moved or ticked alone. A change to "this and later days" starts a new routine in the same series.
+- **Plain words** are read by `frontend/src/parse.ts`. Add a line to `parse.test.ts` for any phrase it gets wrong.
 - **Run one backend instance.** The login limits are kept in memory, so each extra instance would count separately.
 
 ## Security
 
 - Passwords are hashed with scrypt, and the database keeps only a hash of each session token.
-- The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and limited to one host. Sessions last 60 days.
+- The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and limited to one host. Sessions last 60 days from the last visit, and changing the password ends the others.
 - Changes are only accepted from `APP_ORIGIN`.
-- Login attempts are limited per address and per account.
+- Login attempts are limited per address and account together, so a stranger cannot lock someone out.
 - Every query is limited to the logged-in person, and the tests check that one account cannot reach another's tasks.
 
 ## Change the name
@@ -87,4 +90,4 @@ Edit `VITE_APP_NAME` in `frontend/.env`.
 
 ## Not in this version
 
-Forgot password (it needs an email-sending service), repeating tasks and shared lists.
+Forgot password (it needs an email-sending service) and shared lists.

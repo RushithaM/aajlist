@@ -20,8 +20,9 @@ export function Bell() {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => { if (open) pushIsOn().then((push) => setOn(push && !!me?.remindersEnabled)); }, [open, me?.remindersEnabled]);
   useEffect(() => { if (panel.current?.matches(':popover-open')) panel.current.hidePopover(); }, [pathname]);
+  const seen = new Set<string>();
   const next = open ? (tasks ?? []).filter((t) => t.remind && !t.completedAt).map((t) => ({ t, at: remindAt(t) })).filter(({ at }) => at.getTime() > Date.now())
-    .sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 5) : [];
+    .sort((a, b) => a.at.getTime() - b.at.getTime()).filter(({ t }) => !t.routineId || (!seen.has(t.routineId) && seen.add(t.routineId))).slice(0, 5) : [];
   return (
     <>
       <button type="button" className="icon-button bell" aria-label="Reminders" popoverTarget="reminders"><Icon name="bell" size={20} /></button>

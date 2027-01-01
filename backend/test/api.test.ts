@@ -18,15 +18,15 @@ beforeAll(async () => {
 });
 afterAll(async () => { await app.close(); await db.close(); });
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
-async function call(method: Method, url: string, payload?: object, cookie = '', headers: Record<string, string> = { origin }) {
-  const res = await app.inject({ method, url, payload, headers: { ...headers, cookie } });
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+async function call(method: Method, url: string, payload?: object, cookie = '', headers: Record<string, string> = { origin }, remoteAddress = '10.0.0.1') {
+  const res = await app.inject({ remoteAddress, method, url, payload, headers: { ...headers, cookie } });
   return { status: res.statusCode, body: res.body ? res.json() : null, cookie: String(res.headers['set-cookie'] ?? '') };
 }
 let n = 0;
 async function person(timezone = 'Asia/Calcutta') {
   const email = `p${++n}@example.com`;
-  const res = await call('POST', '/api/auth/signup', { email, name: 'Ayesha', password: 'correct horse', timezone });
+  const res = await call('POST', '/api/auth/signup', { email, name: 'Ayesha', password: 'correct horse', timezone }, '', { origin }, `10.1.0.${n}`);
   expect(res.status).toBe(201);
   const cookie = res.cookie.split(';')[0]!;
   const lists = (await call('GET', '/api/lists', undefined, cookie)).body;
@@ -67,8 +67,12 @@ describe('accounts', () => {
       remoteAddress: ip, payload: { email, password: 'wrong password' } });
     const a = await tryLogin(p.email, '10.0.0.1'), b = await tryLogin('nobody@example.com', '10.0.0.1');
     expect([a.statusCode, a.body]).toEqual([b.statusCode, b.body]);
-    for (let i = 0; i < 9; i++) await tryLogin(p.email, `10.0.1.${i}`);
-    expect((await tryLogin(p.email, '10.0.2.1')).statusCode).toBe(429);
+    for (let i = 0; i < 9; i++) await tryLogin(p.email, '10.0.0.1');
+    const stopped = await tryLogin(p.email, '10.0.0.1');
+    expect([stopped.statusCode, stopped.json().error]).toEqual([429, 'Too many tries. Wait 15 minutes and try again.']);
+    // A stranger's guesses do not lock the owner out somewhere else.
+    const owner = await guessing.inject({ method: 'POST', url: '/api/auth/login', headers: { origin }, remoteAddress: '10.0.2.1', payload: { email: p.email, password: 'correct horse' } });
+    expect(owner.statusCode).toBe(200);
     await guessing.close();
   });
   it('refuses changes from other websites', async () => {
@@ -103,6 +107,8 @@ describe('tasks', () => {
     expect((await call('DELETE', `/api/lists/${p.lists[0].id}`, undefined, p.cookie)).status).toBe(409);
     expect((await call('DELETE', `/api/tasks/${task.id}`, undefined, p.cookie)).status).toBe(204);
     expect((await call('GET', '/api/tasks', undefined, p.cookie)).body).toEqual([]);
+    // Deleting a finished task does not change what was done.
+    expect((await call('GET', '/api/stats', undefined, p.cookie)).body).toMatchObject([{ count: 1 }]);
     expect((await call('DELETE', `/api/lists/${p.lists[0].id}`, undefined, p.cookie)).status).toBe(204);
   });
   it('keeps people out of each other\'s data', async () => {
@@ -194,5 +200,125 @@ describe('sample data', () => {
     await call('POST', '/api/tasks', { title: 'Mine', listId: p.lists[0].id, dueDate: '2027-01-01' }, p.cookie);
     await expect(fill(p.email)).rejects.toThrow(/already has tasks/);
     await expect(fill('nobody@example.com')).rejects.toThrow(/No account/);
+  });
+});
+
+describe('repeating tasks', () => {
+  const base = { title: 'Save ₹{n}', notes: '', dueTime: '09:00', priority: 'medium', remind: true };
+  const every = { freq: 'week', days: [1, 2, 3, 4, 5, 6, 7], ends: '2027-12-31', countFrom: 1 };
+  const tasks = async (p: any) => (await call('GET', '/api/tasks', undefined, p.cookie)).body as any[];
+  it('makes one task a day with a rising number, and counts as one', async () => {
+    const p = await person();
+    const res = await call('POST', '/api/routines', { ...base, listId: p.lists[0].id, starts: '2027-01-01', repeat: { ...every, ends: '2027-01-10' } }, p.cookie);
+    expect(res.status).toBe(201);
+    const all = await tasks(p);
+    expect(all.map((t) => `${t.dueDate} ${t.title}`)).toEqual(Array.from({ length: 10 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')} Save ₹${i + 1}`));
+    await tasks(p); // asking again makes nothing twice
+    expect(await tasks(p)).toHaveLength(10);
+    expect((await call('GET', '/api/lists', undefined, p.cookie)).body[0]).toMatchObject({ open: 1, done: 0, total: 10 });
+  });
+  it('a deleted or finished day does not come back', async () => {
+    const p = await person();
+    await call('POST', '/api/routines', { ...base, listId: p.lists[0].id, starts: '2027-01-01', repeat: { ...every, ends: '2027-01-05' } }, p.cookie);
+    const [one, two] = await tasks(p);
+    await call('DELETE', `/api/tasks/${one.id}`, undefined, p.cookie);
+    await call('PATCH', `/api/tasks/${two.id}`, { completed: true }, p.cookie);
+    expect((await tasks(p)).map((t) => t.title)).toEqual(['Save ₹2', 'Save ₹3', 'Save ₹4', 'Save ₹5']);
+  });
+  it('weekdays and month ends', async () => {
+    const p = await person();
+    await call('POST', '/api/routines', { ...base, title: 'Check-in', listId: p.lists[0].id, starts: '2027-01-01', repeat: { freq: 'week', days: [1, 2, 3, 4, 5], ends: '2027-01-08', countFrom: null } }, p.cookie);
+    expect((await tasks(p)).map((t) => t.dueDate.slice(8))).toEqual(['01', '04', '05', '06', '07', '08']);
+    const q = await person();
+    await call('POST', '/api/routines', { ...base, title: 'Rent', listId: q.lists[0].id, starts: '2027-01-31', repeat: { freq: 'month', days: [], ends: '2027-04-30', countFrom: null } }, q.cookie);
+    expect((await tasks(q)).map((t) => t.dueDate)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+  it('changes or stops this day and later ones only', async () => {
+    const p = await person();
+    await call('POST', '/api/routines', { ...base, listId: p.lists[0].id, starts: '2027-01-01', repeat: { ...every, ends: '2027-01-06' } }, p.cookie);
+    const id = (await tasks(p))[0].routineId;
+    const put = await call('PUT', `/api/routines/${id}`, { ...base, dueTime: '08:00', listId: p.lists[1].id, starts: '2027-01-04', repeat: { ...every, ends: '2027-01-06', countFrom: 4 } }, p.cookie);
+    expect((await tasks(p)).map((t) => `${t.title} ${t.dueTime}`)).toEqual(['Save ₹1 09:00', 'Save ₹2 09:00', 'Save ₹3 09:00', 'Save ₹4 08:00', 'Save ₹5 08:00', 'Save ₹6 08:00']);
+    await call('DELETE', `/api/routines/${put.body.id}?from=2027-01-05`, undefined, p.cookie);
+    expect(await tasks(p)).toHaveLength(4);
+    const other = await person();
+    expect((await call('DELETE', `/api/routines/${id}?from=2027-01-01`, undefined, other.cookie)).status).toBe(404);
+    expect((await call('PUT', `/api/routines/${id}`, { ...base, listId: other.lists[0].id, starts: '2027-01-01', repeat: every }, other.cookie)).status).toBe(404);
+    expect(await tasks(p)).toHaveLength(4);
+    expect(await tasks(other)).toEqual([]);
+  });
+});
+
+it('a stop or change from an earlier day also covers changes made for later days', async () => {
+  const p = await person();
+  const base = { title: 'Walk', notes: '', priority: 'low', remind: false, listId: p.lists[0].id };
+  const daily = (ends: string) => ({ freq: 'week', days: [1, 2, 3, 4, 5, 6, 7], ends, countFrom: null });
+  const made = async () => ((await call('GET', '/api/tasks', undefined, p.cookie)).body as any[]).map((t) => `${t.dueDate.slice(8)} ${t.dueTime}`);
+  const first = (await call('POST', '/api/routines', { ...base, dueTime: '09:00', starts: '2027-01-01', repeat: daily('2027-01-06') }, p.cookie)).body.id;
+  await call('PUT', `/api/routines/${first}`, { ...base, dueTime: '08:00', starts: '2027-01-04', repeat: daily('2027-01-06') }, p.cookie);
+  // The end that is shown is the end of the whole series.
+  expect((await call('GET', '/api/routines', undefined, p.cookie)).body.map((r: any) => r.ends)).toEqual(['2027-01-06', '2027-01-06']);
+  await call('PUT', `/api/routines/${first}`, { ...base, dueTime: '07:00', starts: '2027-01-02', repeat: daily('2027-01-06') }, p.cookie);
+  expect(await made()).toEqual(['01 09:00', '02 07:00', '03 07:00', '04 07:00', '05 07:00', '06 07:00']);
+  await call('DELETE', `/api/routines/${first}?from=2027-01-01`, undefined, p.cookie);
+  expect(await made()).toEqual([]);
+});
+
+describe('bulk changes and lists', () => {
+  it('moves, finishes and removes many tasks, but never someone else\'s', async () => {
+    const a = await person(), b = await person();
+    const ids: string[] = [];
+    for (const title of ['One', 'Two']) ids.push((await call('POST', '/api/tasks', { title, listId: a.lists[0].id, dueDate: '2027-01-01' }, a.cookie)).body.id);
+    await call('POST', '/api/tasks/bulk', { ids, dueDate: '2027-02-02' }, b.cookie);
+    await call('POST', '/api/tasks/bulk', { ids, remove: true }, b.cookie);
+    expect((await call('GET', '/api/tasks', undefined, a.cookie)).body.map((t: any) => t.dueDate)).toEqual(['2027-01-01', '2027-01-01']);
+    await call('POST', '/api/tasks/bulk', { ids, dueDate: '2027-02-02' }, a.cookie);
+    await call('POST', '/api/tasks/bulk', { ids, completed: true }, a.cookie);
+    expect((await call('GET', '/api/tasks', undefined, a.cookie)).body).toMatchObject([{ dueDate: '2027-02-02', completedAt: expect.any(String) }, { completedAt: expect.any(String) }]);
+    await call('POST', '/api/tasks/bulk', { ids, remove: true }, a.cookie);
+    expect((await call('GET', '/api/stats', undefined, a.cookie)).body).toMatchObject([{ count: 2 }]);
+  });
+  it('deletes a list by moving its tasks or taking them with it', async () => {
+    const p = await person(), other = await person();
+    await call('POST', '/api/tasks', { title: 'Keep', listId: p.lists[0].id, dueDate: '2027-01-01' }, p.cookie);
+    expect((await call('DELETE', `/api/lists/${p.lists[0].id}?move=${other.lists[0].id}`, undefined, p.cookie)).status).toBe(400);
+    expect((await call('DELETE', `/api/lists/${p.lists[0].id}?move=${p.lists[1].id}`, undefined, p.cookie)).status).toBe(204);
+    expect((await call('GET', '/api/tasks', undefined, p.cookie)).body).toMatchObject([{ title: 'Keep', listId: p.lists[1].id }]);
+    expect((await call('DELETE', `/api/lists/${p.lists[1].id}?tasks=delete`, undefined, other.cookie)).status).toBe(204);
+    expect((await call('GET', '/api/tasks', undefined, p.cookie)).body).toHaveLength(1);
+    expect((await call('DELETE', `/api/lists/${p.lists[1].id}?tasks=delete`, undefined, p.cookie)).status).toBe(204);
+    expect((await call('GET', '/api/tasks', undefined, p.cookie)).body).toEqual([]);
+  });
+});
+
+describe('managing an account', () => {
+  const login = (email: string, password: string) => call('POST', '/api/auth/login', { email, password });
+  it('changes the password and ends other logins', async () => {
+    const p = await person();
+    const second = (await login(p.email, 'correct horse')).cookie.split(';')[0]!;
+    expect((await call('POST', '/api/me/password', { current: 'wrong', password: 'battery staple' }, p.cookie)).status).toBe(400);
+    expect((await call('POST', '/api/me/password', { current: 'correct horse', password: '1234567890' }, p.cookie)).body.error).toMatch(/easy to guess/);
+    expect((await call('POST', '/api/me/password', { current: 'correct horse', password: 'battery staple' }, p.cookie)).status).toBe(204);
+    expect((await call('GET', '/api/me', undefined, second)).status).toBe(401);
+    expect((await call('GET', '/api/me', undefined, p.cookie)).status).toBe(200);
+    expect((await login(p.email, 'correct horse')).status).toBe(401);
+  });
+  it('changes the email, exports and deletes', async () => {
+    const p = await person(), q = await person();
+    expect((await call('POST', '/api/me/email', { current: 'correct horse', email: q.email }, p.cookie)).status).toBe(409);
+    expect((await call('POST', '/api/me/email', { current: 'correct horse', email: 'New@example.com' }, p.cookie)).body.email).toBe('new@example.com');
+    await call('POST', '/api/tasks', { title: 'Mine', listId: p.lists[0].id, dueDate: '2027-01-01' }, p.cookie);
+    await call('POST', '/api/routines', { title: 'Daily', notes: '', dueTime: null, priority: 'low', remind: false, listId: p.lists[0].id, starts: '2027-01-01', repeat: { freq: 'week', days: [1], ends: null, countFrom: null } }, p.cookie);
+    expect((await call('GET', '/api/me/export', undefined, p.cookie)).body[0]).toMatchObject({ title: 'Mine', list: 'Work' });
+    expect((await call('POST', '/api/me/delete', { current: 'nope' }, p.cookie)).status).toBe(400);
+    expect((await call('POST', '/api/me/delete', { current: 'correct horse' }, p.cookie)).status).toBe(204);
+    expect((await call('GET', '/api/me', undefined, p.cookie)).status).toBe(401);
+    expect((await call('GET', '/api/me', undefined, q.cookie)).status).toBe(200);
+  });
+  it('keeps people who use the app logged in', async () => {
+    const p = await person();
+    expect((await call('GET', '/api/me', undefined, p.cookie)).cookie).toBe('');
+    await db.query("UPDATE sessions SET expires_at = now() + interval '20 days' WHERE user_id = $1", [p.id]);
+    expect((await call('GET', '/api/me', undefined, p.cookie)).cookie).toMatch(/session=/);
   });
 });

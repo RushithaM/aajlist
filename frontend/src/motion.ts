@@ -5,7 +5,8 @@ let latest = 0;
 
 /** Runs a change and lets the browser glide everything from where it was to where it ends up. */
 export async function glide(change: () => void, kind: 'items' | 'theme' = 'items') {
-  if (!document.startViewTransition || calm()) { change(); return null; }
+  // Moving hundreds of rows freezes the page, so long lists change without the glide.
+  if (!document.startViewTransition || calm() || (kind === 'items' && document.querySelectorAll('[data-row]').length > 60)) { change(); return null; }
   const turn = ++latest;
   const root = document.documentElement;
   root.dataset.vt = kind;
