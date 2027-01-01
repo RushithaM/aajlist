@@ -37,7 +37,7 @@ Push this folder to a GitHub repository first.
 
 1. **Database.** Create a PostgreSQL database and copy its connection string. On Supabase, use the **Session pooler** string from **Connect**. Its certificate is checked with the copy in `backend/certs/`.
 2. **Backend.** On Render, create a Blueprint from the repository and fill in `DATABASE_URL` with the connection string from step 1. Your frontend address is `APP_ORIGIN` in `render.yaml`.
-3. **Frontend.** In `frontend/vercel.json`, replace `backend.invalid` with your Render address. On Vercel, import the repository and set the root directory to `frontend`.
+3. **Frontend.** In `frontend/vercel.json`, set the `/api` destination to your Render address. On Vercel, import the repository and set the root directory to `frontend`.
 4. Update `APP_ORIGIN` in `render.yaml` if Vercel gave you a different address.
 
 The database tables and the keys for sending reminders are created when the backend starts.
