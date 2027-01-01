@@ -35,17 +35,14 @@ Run `npm test` in either folder for its tests.
 
 Push this folder to a GitHub repository first.
 
-1. **Database.** Create a PostgreSQL database and copy its connection string. Render's free database expires after 30 days, so use a paid one or another provider for anything you want to keep.
-2. **Reminder keys.** In `backend/`, run `npm run keys` once and keep both keys. Changing them later turns reminders off on every device.
-3. **Backend.** On Render, create a Blueprint from the repository and fill in:
+1. **Database.** Create a PostgreSQL database and copy its connection string. On Supabase, use the **Session pooler** string from **Connect**. Its certificate is checked with the copy in `backend/certs/`.
+2. **Backend.** On Render, create a Blueprint from the repository and fill in:
    - `DATABASE_URL`: the connection string from step 1
    - `APP_ORIGIN`: your frontend address, such as `https://aajlist.vercel.app`, with no slash at the end
-   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`: the keys from step 2
-   - `VAPID_SUBJECT`: `mailto:` followed by your email
-4. **Frontend.** In `frontend/vercel.json`, replace `YOUR-BACKEND.onrender.com` with your Render address. On Vercel, import the repository and set the root directory to `frontend`.
-5. Update `APP_ORIGIN` on Render if Vercel gave you a different address.
+3. **Frontend.** In `frontend/vercel.json`, replace `YOUR-BACKEND.onrender.com` with your Render address. On Vercel, import the repository and set the root directory to `frontend`.
+4. Update `APP_ORIGIN` on Render if Vercel gave you a different address.
 
-The database tables are created when the backend starts.
+The database tables and the keys for sending reminders are created when the backend starts.
 
 ## Good to know
 

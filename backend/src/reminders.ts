@@ -1,9 +1,19 @@
 import type { FastifyInstance } from 'fastify';
-import { sendNotification } from 'web-push';
+import { generateVAPIDKeys, sendNotification } from 'web-push';
 import { z } from 'zod';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import { AppError, parse } from './errors.js';
+
+/** Uses the keys from the settings when given, and otherwise creates a pair once and keeps it in the database. */
+export async function reminderKeys(db: Db, config: Config): Promise<NonNullable<Config['vapid']>> {
+  if (config.vapid) return config.vapid;
+  await db.query("INSERT INTO settings (name, value) VALUES ('vapid', $1::jsonb) ON CONFLICT (name) DO NOTHING",
+    [JSON.stringify(generateVAPIDKeys())]);
+  const [row] = await db.query("SELECT value FROM settings WHERE name = 'vapid'");
+  const site = config.origins[0]!;
+  return { ...row!.value, subject: site.startsWith('https:') ? site : 'mailto:dev@example.com' };
+}
 
 /** The server posts to these addresses, so only real push services are accepted. */
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.apple\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];

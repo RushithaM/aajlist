@@ -11,8 +11,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "keys": "web-push generate-vapid-keys"
+    "test": "vitest run"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",

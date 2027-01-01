@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { embedded, migrate, type Db } from '../src/db.js';
-import { claimReminders } from '../src/reminders.js';
+import { embedded, migrate, poolOptions, type Db } from '../src/db.js';
+import { claimReminders, reminderKeys } from '../src/reminders.js';
 
 const origin = 'http://localhost:5173';
 const vapid = { VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b', VAPID_SUBJECT: 'mailto:a@example.com' };
@@ -125,6 +125,24 @@ describe('tasks', () => {
   it('needs a login', async () => {
     for (const url of ['/api/tasks', '/api/lists', '/api/stats', '/api/me', '/api/push/key'])
       expect((await call('GET', url)).status).toBe(401);
+  });
+});
+
+describe('setup', () => {
+  it('checks the Supabase certificate, and leaves other databases alone', () => {
+    const supabase = poolOptions('postgresql://u:p%40ss@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require');
+    expect(supabase.ssl).toMatchObject({ rejectUnauthorized: true, ca: expect.stringContaining('BEGIN CERTIFICATE') });
+    expect(supabase.connectionString).toBe('postgresql://u:p%40ss@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres');
+    expect(poolOptions('postgresql://u:p@localhost/db').ssl).toBeUndefined();
+  });
+  it('creates reminder keys once', async () => {
+    const config = loadConfig({ APP_ORIGIN: 'https://app.example' });
+    const first = await reminderKeys(db, config);
+    expect(first).toMatchObject({ subject: 'https://app.example', publicKey: expect.stringMatching(/^[\w-]{80,}$/) });
+    expect(await reminderKeys(db, config)).toEqual(first);
+  });
+  it('locks every table', async () => {
+    expect(await db.query("SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace AND NOT relrowsecurity")).toEqual([]);
   });
 });
 

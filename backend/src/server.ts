@@ -1,14 +1,14 @@
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { connect, migrate } from './db.js';
-import { sendReminders } from './reminders.js';
+import { reminderKeys, sendReminders } from './reminders.js';
 
 const config = loadConfig(process.env);
 const db = await connect(config.databaseUrl);
 await migrate(db);
+config.vapid = await reminderKeys(db, config);
 const app = await buildApp(db, config, true);
 await app.listen({ port: config.port, host: config.production ? '0.0.0.0' : 'localhost' });
-if (!config.vapid) app.log.warn('Reminders are off: the VAPID settings are missing');
 
 let running = false;
 const reminders = setInterval(async () => {

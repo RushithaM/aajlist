@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 
@@ -12,8 +13,20 @@ export async function connect(url: string | undefined): Promise<Db> {
   return url ? postgres(url) : embedded('.data');
 }
 
+/**
+ * Supabase signs its database certificates itself, so its published root certificate is included
+ * here and checked. For any other host, the connection string decides (add ?sslmode=require).
+ */
+export function poolOptions(databaseUrl: string): pg.PoolConfig {
+  const url = new URL(databaseUrl);
+  if (!/\.supabase\.(com|co)$/.test(url.hostname)) return { connectionString: databaseUrl };
+  url.searchParams.delete('sslmode'); // would override the settings below
+  const ca = readFileSync(new URL('../certs/supabase-ca.crt', import.meta.url), 'utf8');
+  return { connectionString: url.href, ssl: { ca, rejectUnauthorized: true } };
+}
+
 function postgres(url: string): Db {
-  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  const pool = new pg.Pool({ ...poolOptions(url), max: 10 });
   pool.on('error', (err) => console.error('Idle database connection failed', err.message));
   return {
     query: async (text, params) => (await pool.query(text, params)).rows,
