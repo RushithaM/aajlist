@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: todo-backend
+    runtime: node
+    # The free plan sleeps after 15 quiet minutes, and reminders are not sent while it sleeps.
+    # Change this to a paid plan when you want dependable reminders.
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_URL, sync: false }
+      - { key: APP_ORIGIN, sync: false }
+      - { key: VAPID_PUBLIC_KEY, sync: false }
+      - { key: VAPID_PRIVATE_KEY, sync: false }
+      - { key: VAPID_SUBJECT, sync: false }
