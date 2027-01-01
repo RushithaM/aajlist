@@ -10,6 +10,8 @@ import { TaskDetail } from './TaskDetail';
 
 const FILTERS = [['all', 'All'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['done', 'Done']] as const;
 const RECENT = 10;
+/** Long groups open a part at a time. */
+const PART = 20;
 
 /** On wide screens the open task sits beside the list. */
 export function TasksSplit() {
@@ -41,6 +43,9 @@ export function Tasks({ selected, panel }: { selected?: string; panel?: React.Re
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState<string | null>(null);
   const filter = params.get('show') ?? 'all';
+  const view = `${filter} ${params.get('list')} ${query}`;
+  const [more, setMore] = useState({ view, extra: 0 });
+  const limit = PART + (more.view === view ? more.extra : 0);
   const list = lists.data?.find((l) => l.id === params.get('list'));
   const desktop = useDesktop();
   const s = useSummary(day);
@@ -66,8 +71,9 @@ export function Tasks({ selected, panel }: { selected?: string; panel?: React.Re
     body = shown.length ? shown.map((k) => (
       <section key={k}>
         <div className="group"><h2 className={k === 'overdue' ? 'overdue' : undefined}>{groups[k]![0]}</h2><span>{plural(groups[k]![1].length, 'task')}</span></div>
-        <ul className="card rows">{groups[k]![1].map((t) =>
+        <ul className="card rows">{groups[k]![1].slice(0, limit).map((t) =>
           <TaskRow key={t.id} task={t} today={day} tag={desktop} selected={t.id === selected} list={lists.data?.find((l) => l.id === t.listId)} />)}</ul>
+        {groups[k]![1].length > limit && <button type="button" className="button small quiet show-more" onClick={() => setMore({ view, extra: limit - PART + 50 })}>Show more</button>}
       </section>
     )) : <Empty><p>{q ? `Nothing matches “${query!.trim()}”.` : filter === 'done' ? 'Finished tasks will show here.' : filter === 'overdue' ? 'Nothing is overdue.' : 'No tasks here yet.'}</p></Empty>;
   }

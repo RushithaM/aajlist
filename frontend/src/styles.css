@@ -730,3 +730,4 @@ html[data-vt='theme']::view-transition-old(root), html[data-vt='theme']::view-tr
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 /* The calendar lists the chosen day twice, and a name may only move one thing. */
 html[data-vt='items'] .calendar-main aside [data-row] { view-transition-name: none; }
+.show-more { width: 100%; margin-top: 10px; }
