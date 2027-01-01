@@ -147,9 +147,3 @@ Tables and reminder keys are created when the backend first starts.
 - A strict Content Security Policy allows scripts only from the app itself.
 
 Found a security problem? Please report it privately from the repository's **Security** tab, not in a public issue.
-
-## Not here yet
-
-- Resetting a forgotten password
-- Shared lists
-- Making changes offline. Without a connection, the app shows the tasks it last loaded.
