@@ -13,4 +13,4 @@ services:
     envVars:
       - { key: NODE_ENV, value: production }
       - { key: DATABASE_URL, sync: false }
-      - { key: APP_ORIGIN, sync: false }
+      - { key: APP_ORIGIN, value: https://aajlist.vercel.app }
