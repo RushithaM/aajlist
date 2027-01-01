@@ -37,3 +37,23 @@ export function streak(done: Set<Day>, now: Day = today()) {
   while (done.has(day)) { n++; day = addDays(day, -1); }
   return n;
 }
+/** The whole weeks that hold a month, Monday first. */
+export function monthOf(day: Day): Day[] {
+  const first = `${day.slice(0, 8)}01`;
+  const days: Day[] = [];
+  for (let monday = weekOf(first)[0]!; monday <= first || monday.slice(0, 7) === day.slice(0, 7); monday = addDays(monday, 7)) days.push(...weekOf(monday));
+  return days;
+}
+/** The same view one or more months away, on today's date when that month is this one. */
+export function shiftMonth(day: Day, by: number, now: Day = today()): Day {
+  const d = toDate(`${day.slice(0, 8)}01`);
+  d.setMonth(d.getMonth() + by);
+  const first = toDay(d);
+  return first.slice(0, 7) === now.slice(0, 7) ? now : first;
+}
+/** When a timed task's reminder comes: ten minutes before. */
+export function earlier(time: string) {
+  const [h = 0, m = 0] = time.split(':').map(Number);
+  const t = (h * 60 + m + 1430) % 1440;
+  return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`;
+}

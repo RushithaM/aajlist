@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useAddStep, useDeleteStep, useDeleteTask, useLists, useTask, useToday, useToggleStep } from '../data';
 import type { Task } from '../api';
-import { dayLabel, timeLabel } from '../dates';
+import { dayLabel, earlier, timeLabel } from '../dates';
 import { spark } from '../motion';
-import { Check, Confirm, Icon, PriorityTag, Status, TopBar, useTick } from '../ui';
+import { Check, Confirm, Icon, Meter, PriorityTag, Status, TopBar, useTick } from '../ui';
 
 /** A page of its own on phones, and a panel beside the list on wide screens. */
 export function TaskDetail({ taskId }: { taskId?: string }) {
@@ -18,6 +18,7 @@ export function TaskDetail({ taskId }: { taskId?: string }) {
   const toggleStep = useToggleStep(), addStep = useAddStep(), deleteStep = useDeleteStep(), remove = useDeleteTask();
   const [confirming, setConfirming] = useState(false);
   const [step, setStep] = useState('');
+  const [adding, setAdding] = useState(false);
   if (!task) return <>{!taskId && <TopBar fallback="/tasks" />}<Status error={error} /></>;
 
   const done = !!task.completedAt;
@@ -26,42 +27,39 @@ export function TaskDetail({ taskId }: { taskId?: string }) {
     e.preventDefault();
     if (step.trim()) addStep.mutate({ taskId: id, title: step.trim() }, { onSuccess: () => setStep('') });
   };
+  const finished = task.steps.filter((s) => s.done).length;
+  const actions = <>
+    <Link className="icon-button" to={`/tasks/${id}/edit`} viewTransition aria-label="Edit task"><Icon name="edit" size={20} /></Link>
+    <button type="button" className="icon-button overdue" aria-label="Delete task" onClick={() => setConfirming(true)}><Icon name="trash" size={20} /></button></>;
+  const tags = <><span className="list-name"><i className={`dot list-${list?.color}`} />{list?.name}</span><PriorityTag value={task.priority} />{(done || late) && <span className={`tag tone-${done ? 'low' : 'high'}`}>{done ? 'Done' : 'Overdue'}</span>}</>;
   return (
     <>
-      <TopBar fallback="/tasks" bare={!!taskId}>
-        <Link className="icon-button" to={`/tasks/${id}/edit`} viewTransition aria-label="Edit task"><Icon name="edit" /></Link>
-        <button type="button" className="icon-button overdue" aria-label="Delete task" onClick={() => setConfirming(true)}><Icon name="trash" /></button>
-      </TopBar>
+      {!taskId && <TopBar title="Task details" fallback="/tasks">{actions}</TopBar>}
       <div className="stack detail">
+        {taskId && <div className="tags">{tags}<span className="grow" />{actions}</div>}
         <div className="detail-head">
-          <span className={`tag ${done ? 'tone-low' : late ? 'tone-high' : 'tone-open'}`}>{done ? 'Done' : late ? 'Overdue' : 'To do'}</span>
+          {!taskId && <div className="tags">{tags}</div>}
           <Title className="task-title">{task.title}</Title>
           {task.notes && <p className="muted notes">{task.notes}</p>}
         </div>
-        <dl className="card">
-          <div><dt>When</dt><dd>{dayLabel(task.dueDate, day)}, {task.dueTime ? timeLabel(task.dueTime) : 'any time'}</dd></div>
-          <div><dt>Priority</dt><dd><PriorityTag value={task.priority} /></dd></div>
-          <div><dt>List</dt><dd>{list?.name}</dd></div>
-          <div><dt>Reminder</dt><dd>{!task.remind ? 'Off' : task.dueTime ? '10 minutes before' : '8:00 AM that day'}</dd></div>
+        <dl className="facts">
+          <div className="sage"><span className="tile"><Icon name="calendar" /></span><div><dt>Date</dt><dd>{dayLabel(task.dueDate, day)}, {task.dueTime ? timeLabel(task.dueTime) : 'any time'}</dd></div></div>
+          <div className="sand"><span className="tile"><Icon name="bell" /></span><div><dt>Reminder</dt><dd>{!task.remind ? 'Off' : timeLabel(task.dueTime ? earlier(task.dueTime) : '08:00')}</dd></div></div>
         </dl>
-        <section className="detail-steps">
-          <div className="section-head"><h2>Steps</h2>{task.steps.length > 0 && <span className="muted">{task.steps.filter((s) => s.done).length} of {task.steps.length}</span>}</div>
-          <div className="card">
-            {task.steps.length > 0 && <ul className="rows steps">{task.steps.map((s) => (
-              <li key={s.id} className={s.done ? 'row done' : 'row'}>
-                <Check done={s.done} label={s.title} onToggle={(el) => { if (!s.done) spark(el); toggleStep.mutate({ taskId: id, id: s.id, done: !s.done }); }} />
-                <span className="grow"><span className="strike">{s.title}</span></span>
-                <button type="button" className="icon-button muted" aria-label={`Remove step: ${s.title}`} onClick={() => deleteStep.mutate(s.id)}><Icon name="close" size={16} /></button>
-              </li>))}</ul>}
-            <form className="add-step" onSubmit={submitStep}>
-              <input aria-label="New step" placeholder="Add a step" maxLength={200} value={step} onChange={(e) => setStep(e.target.value)} />
-              <button className="icon-button" aria-label="Add step" disabled={!step.trim() || addStep.isPending}><Icon name="plus" weight={2.4} /></button>
-            </form>
-          </div>
+        <section className="card detail-steps">
+          <div className="section-head"><h2>Steps</h2>{task.steps.length > 0 && <span>{finished} of {task.steps.length}</span>}</div>
+          {task.steps.length > 0 && <><Meter value={finished / task.steps.length} /><ul className="rows steps">{task.steps.map((s) => (
+            <li key={s.id} className={s.done ? 'row done' : 'row'}>
+              <Check done={s.done} label={s.title} onToggle={(el) => { if (!s.done) spark(el); toggleStep.mutate({ taskId: id, id: s.id, done: !s.done }); }} />
+              <span className="grow"><span className="strike">{s.title}</span></span>
+              <button type="button" className="step-remove" aria-label={`Remove step: ${s.title}`} onClick={() => deleteStep.mutate(s.id)}><Icon name="close" size={15} /></button>
+            </li>))}</ul></>}
+          {adding ? <form className="add-step" onSubmit={submitStep}>
+            <input aria-label="New step" placeholder="What’s the next step?" autoFocus maxLength={200} value={step} onChange={(e) => setStep(e.target.value)} onBlur={() => { if (!step.trim()) setAdding(false); }} />
+            <button className="button small" disabled={!step.trim() || addStep.isPending}>Add</button>
+          </form> : <button type="button" className="button small tint add-step-button" onClick={() => setAdding(true)}><Icon name="plus" size={19} weight={2} />Add a step</button>}
         </section>
-        <div className="form-foot">
-          <DoneButton task={task} today={day} />
-        </div>
+        <div className="foot"><DoneButton task={task} today={day} /></div>
       </div>
       <Confirm open={confirming} title="Delete this task?" action="Delete" onClose={() => setConfirming(false)}
         onConfirm={() => remove.mutate(id, { onSuccess: () => navigate('/tasks', { replace: true }), onError: () => setConfirming(false) })}>
@@ -73,5 +71,5 @@ export function TaskDetail({ taskId }: { taskId?: string }) {
 
 function DoneButton({ task, today }: { task: Task; today: string }) {
   const { done, tick } = useTick(task, today);
-  return <button type="button" className={done ? 'button dark' : 'button'} onClick={(e) => tick(e.currentTarget)}>{done ? 'Mark as not done' : 'Mark as done'}</button>;
+  return <button type="button" className={done ? 'button line-button' : 'button'} onClick={(e) => tick(e.currentTarget)}>{!done && <Icon name="check" size={19} weight={2} />}{done ? 'Mark as not done' : 'Mark as done'}</button>;
 }

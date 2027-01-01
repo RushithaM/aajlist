@@ -31,6 +31,17 @@ Open http://localhost:5173 and create an account.
 
 Run `npm test` in either folder for its tests.
 
+## Sample data
+
+Create an account in the app first, then fill it with sample tasks (today, overdue, the month ahead and past months):
+
+```
+cd backend
+npm run sample-data -- someone@example.com
+```
+
+It stops if the account already has tasks, so real work is never touched.
+
 ## Put it online
 
 Push this folder to a GitHub repository first.

@@ -16,7 +16,7 @@ export async function glide(change: () => void, kind: 'items' | 'theme' = 'items
   return view;
 }
 
-const COLORS = ['#4B45E0', '#8B87F5', '#FFC266', '#1B8F6F', '#FF8F6B'];
+const COLORS = ['#3F6B48', '#7DA283', '#E0B671', '#DE8F8C', '#8DB3D3'];
 function scatter(x: number, y: number, count: number, reach: number, ms: number) {
   for (let i = 0; i < count; i++) {
     const dot = document.createElement('i');

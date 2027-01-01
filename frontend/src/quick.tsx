@@ -7,7 +7,6 @@ import { saved, switchTheme } from './device';
 import { parseTask, type Parsed } from './parse';
 import { Icon, toast, type IconName } from './ui';
 
-export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl ';
 
 /** What was understood from the sentence, so nothing is filed by surprise. */
 export const Found = ({ parsed }: { parsed: Parsed }) => (
@@ -39,10 +38,10 @@ export function QuickAdd() {
   const submit = (e: FormEvent) => { e.preventDefault(); if (!quick.pending) quick.add(parsed, () => setText('')); };
   return (
     <form className="quick" onSubmit={submit}>
-      <Icon name="plus" size={22} weight={2.4} />
-      <input aria-label="Add a task in your own words" data-quick placeholder="Add a task, like “Call the bank tomorrow 11am #personal”" value={text} onChange={(e) => setText(e.target.value)} />
+      <Icon name="plus" size={20} weight={2.1} />
+      <input aria-label="Add a task in your own words" data-quick placeholder="Add a task, like “Call mom tomorrow 6pm”" value={text} onChange={(e) => setText(e.target.value)} />
       <Found parsed={parsed} />
-      {text ? <button className="button small" disabled={!parsed.title || quick.pending}>Add task</button> : <kbd>N</kbd>}
+      {text ? <button className="button small" disabled={!parsed.title || quick.pending}>Add</button> : <kbd>N</kbd>}
     </form>
   );
 }

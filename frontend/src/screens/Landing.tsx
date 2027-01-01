@@ -1,154 +1,98 @@
-import { useState, type FormEvent, type PointerEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { useToday } from '../data';
-import { saved } from '../device';
-import { celebrate, spark } from '../motion';
-import { parseTask } from '../parse';
-import { Found } from '../quick';
-import { APP_NAME, Brand, Check, Icon, Ring } from '../ui';
-import scene from '../welcome.svg?raw';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { format, today, weekOf } from '../dates';
+import { spark } from '../motion';
+import { Brand, Check, Icon, Ring, Scene, type IconName, type Tone } from '../ui';
+
+const SECTIONS = [['#features', 'Features'], ['#how', 'How it works'], ['#install', 'Install']] as const;
+const FEATURES: [IconName, Tone, string, string][] = [
+  ['tasks', 'sage', 'Plan your day', 'Type a task the way you’d say it. Aajlist sets the date, time and priority.'],
+  ['calendar', 'sand', 'Stay on schedule', 'See the whole month, and drag a task to another day.'],
+  ['chart', 'sky', 'Track progress', 'Watch your week fill up and keep your streak going.'],
+  ['devices', 'rose', 'On all your devices', 'Use it in your browser, or install it on iPhone and Android.'],
+];
+const SAMPLE = [{ id: 1, title: 'Update documentation', time: '4:00 PM', done: false }, { id: 2, title: 'Evening walk', time: 'Any time', done: false }, { id: 3, title: 'Review proposal', time: '9:00 AM', done: true }, { id: 4, title: 'Reply to emails', time: '10:00 AM', done: true }];
+/** A made-up week, for show. */
+const WEEK = [2, 3, 1, 3, 2, 0, 0];
 
 /** What people see in a browser before they log in. The installed app opens on Welcome instead. */
 export function Landing() {
+  const menu = useRef<HTMLDivElement>(null);
   return (
     <div className="landing">
-      <header className="site-head wrap">
+      <header><div className="wrap">
         <Brand />
-        <nav aria-label="Account"><Link to="/login">Log in</Link><Link className="button small" to="/signup">Create account</Link></nav>
-      </header>
+        <nav aria-label="Page">{SECTIONS.map(([to, label]) => <a key={to} href={to}>{label}</a>)}</nav>
+        <div className="landing-account"><Link className="button small line-button" to="/login">Log in</Link><Link className="button small" to="/signup">Create account</Link></div>
+        <button type="button" className="icon-button" aria-label="Menu" popoverTarget="menu"><Icon name="menu" size={20} /></button>
+        <div id="menu" ref={menu} popover="auto" onClick={() => menu.current?.hidePopover()}>{SECTIONS.map(([to, label]) => <a key={to} href={to}>{label}</a>)}<Link to="/login">Log in</Link></div>
+      </div></header>
       <main>
-        <section className="site-hero" onPointerMove={lean}>
-          <div className="wrap">
-            <div className="site-hero-text">
-              <h1>Aaj means today. Start there.</h1>
-              <p>{APP_NAME} is a simple to-do list for your phone and your computer. Write down what needs doing, get a reminder before it’s due, and see what you’ve finished.</p>
-              <div className="site-actions"><Link className="button dark" to="/signup">Create account</Link><a className="button ghost" href="#try">Try it first</a></div>
-            </div>
-            <div className="scene" aria-hidden="true" dangerouslySetInnerHTML={{ __html: scene }} />
-          </div>
-        </section>
-
-        <section className="wrap try" id="try">
+        <section className="landing-hero"><div className="wrap">
           <div>
-            <h2>Type it the way you’d say it</h2>
-            <p>Write “Call the bank tomorrow 11am #personal” and the date, time and list fill themselves in.</p>
-            <p>This one works, so go on. Add something, or tick a few off. Nothing here is saved.</p>
+            <span className="pill">Aaj means today</span>
+            <h1>A simple way to plan, focus and get things done.</h1>
+            <p>A clean, calm task list for your day. See what’s next, tick it off, and watch your week add up.</p>
+            <div className="landing-actions"><Link className="button" to="/signup">Get started free <Icon name="arrow" size={18} weight={2} /></Link><a className="button line-button" href="#how">See how it works</a></div>
+            <ul className="ticks">{['Tasks', 'Calendar', 'Progress'].map((x) => <li key={x}><Icon name="check" size={17} weight={2.3} />{x}</li>)}</ul>
           </div>
-          <Demo />
-        </section>
-
-        <section className="day">
-          <div>
-            <h2 className="wrap">What a day looks like</h2>
-            <ol>
-              <li className="dawn"><i className="orb" aria-hidden="true" /><div className="wrap"><time>8:00 AM</time>
-                <div><h3>The morning nudge</h3><p>Only the date is required. Tasks with no set time remind you once, at the start of the day.</p></div>
-                <Notice title="Evening walk" body="Due today" /></div></li>
-              <li className="noon"><i className="orb" aria-hidden="true" /><div className="wrap"><time>3:50 PM</time>
-                <div><h3>Ten minutes’ warning</h3><p>Give a task a time and the reminder comes ten minutes before, while you can still do something about it.</p></div>
-                <Notice title="Update documentation" body="Due at 4:00 PM" /></div></li>
-              <li className="night"><i className="orb" aria-hidden="true" /><div className="wrap"><time>9:00 PM</time>
-                <div><h3>Proof you did things</h3><p>Look back at the week, see where your time went, and keep your streak going.</p></div>
-                <div className="streak"><Icon name="flame" size={36} /><div><strong>5-day streak</strong><p>At least one task done every day.</p></div></div></div></li>
-            </ol>
-          </div>
-        </section>
-
-        <section className="wrap devices">
-          <div>
-            <h2>On your phone and on your desk</h2>
-            <p>Open {APP_NAME} in your browser and add it to your Home Screen. It then opens like any other app, on iPhone and on Android, with nothing to download from a store.</p>
-            <p>Log in on your computer and the same list is waiting, with the whole week laid out. Drag a task to another day, or press a key to search, jump and add without touching the mouse.</p>
-          </div>
-          <div className="shots">
-            <img className="shot-wide" src="/landing/desktop.webp" width="1440" height="900" loading="lazy" alt="The home screen on a computer, with today’s tasks placed along a sky that runs from morning to night" />
-            <img className="shot-phone" src="/landing/phone.webp" width="390" height="844" loading="lazy" alt="The home screen on a phone, showing today’s progress and tasks" />
-          </div>
-        </section>
-
-        <FirstTask />
+          <Preview />
+        </div></section>
+        <section className="wrap features" id="features">{FEATURES.map(([icon, tone, title, text]) => (
+          <div key={title} className="card"><span className={`tile ${tone}`}><Icon name={icon} size={26} /></span><div><h2>{title}</h2><p>{text}</p></div></div>))}</section>
+        <section className="landing-how" id="how"><div className="wrap">
+          <WeekCard />
+          <div><h2>Start with today</h2><p>Focus on what matters now, plan ahead with the calendar, and see your progress without trying.</p><Link className="button small" to="/signup">Create account <Icon name="arrow" size={18} weight={2} /></Link></div>
+          <section className="card"><div className="section-head"><h3>Your progress</h3><span className="muted">This week</span></div><p className="eleven"><b>11</b> tasks done</p><SampleBars /></section>
+        </div></section>
+        <section className="wrap landing-end" id="install"><div>
+          <div><h2>What’s on for today?</h2><p>Create a free account, then add Aajlist to your home screen.</p><Link className="button" to="/signup">Get started free <Icon name="arrow" size={18} weight={2} /></Link></div>
+          <Scene />
+        </div></section>
       </main>
-      <footer className="wrap site-foot"><Brand /><p>A simple to-do list, one day at a time.</p></footer>
+      <footer className="wrap"><Brand /><p>A simple way to plan, focus and get things done.</p><a href="#features">Features</a><Link to="/login">Log in</Link></footer>
     </div>
   );
 }
 
-const Notice = ({ title, body }: { title: string; body: string }) => (
-  <div className="notice"><span className="logo"><Icon name="check" size={20} weight={3.2} /></span><div><strong>{title}</strong><p>{body}</p></div><small>now</small></div>
+/** A small working copy of the home screen. Nothing ticked here is saved. */
+function Preview() {
+  const [tasks, setTasks] = useState(SAMPLE);
+  const done = tasks.filter((t) => t.done).length;
+  const left = tasks.length - done;
+  const toggle = (id: number, el: Element) => {
+    if (!tasks.find((t) => t.id === id)!.done) spark(el);
+    setTasks(tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  };
+  return (
+    <div className="preview">
+      <div className="preview-side" aria-hidden="true"><Brand />{([['home', 'Home'], ['tasks', 'Tasks'], ['calendar', 'Calendar'], ['chart', 'Progress'], ['list', 'Lists']] as const).map(([icon, label], i) => <span key={label} className={i ? undefined : 'active'}><Icon name={icon} size={16} />{label}</span>)}</div>
+      <div className="preview-main">
+        <div className="preview-head"><div><strong>Good afternoon, Ayesha</strong><p>A few tasks for today.</p></div><span aria-hidden="true">New task</span></div>
+        <div className="preview-grid">
+          <div className="preview-card preview-ring"><Ring value={done / tasks.length} /><div role="status"><strong>{done} of {tasks.length} tasks done</strong><p>{left ? `${left} left for today` : 'All done for today'}</p></div></div>
+          <div className="preview-stats" aria-hidden="true"><div className="rose"><strong>1</strong><small>Overdue</small></div><div className="sand"><strong>5 days</strong><small>Streak</small></div></div>
+          <div className="preview-card preview-tasks"><strong>Today</strong><ul>{tasks.map((t) => (
+            <li key={t.id} className={t.done ? 'row done' : 'row'}><Check done={t.done} label={t.title} onToggle={(el) => toggle(t.id, el)} /><span className="grow"><span className="strike">{t.title}</span></span><small>{t.time}</small></li>))}</ul></div>
+          <div className="preview-card preview-week" aria-hidden="true"><strong>This week</strong><p>11 tasks done</p><SampleBars /></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SampleBars = () => (
+  <div className="bars" role="img" aria-label="A sample week with 11 tasks done">{weekOf('2027-01-01').map((d, i) => (
+    <div key={d} className={i === 4 ? 'now' : undefined}><span>{i > 4 ? '' : WEEK[i]}</span><i className={WEEK[i] ? undefined : 'none'} style={{ '--h': WEEK[i]! / 3 } as React.CSSProperties} /><small>{format(d, { weekday: 'short' })}</small></div>))}</div>
 );
 
-/** The cards in the scene lean a little towards the pointer. */
-const lean = (e: PointerEvent<HTMLElement>) => {
-  if (e.pointerType !== 'mouse') return;
-  const r = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mx', String((e.clientX - r.left) / r.width - 0.5));
-  e.currentTarget.style.setProperty('--my', String((e.clientY - r.top) / r.height - 0.5));
-};
-
-const DEMO_LISTS = [{ id: 'work', name: 'Work', color: 'indigo' }, { id: 'personal', name: 'Personal', color: 'amber' }, { id: 'health', name: 'Health', color: 'green' }];
-
-function Demo() {
-  const day = useToday();
-  const [tasks, setTasks] = useState<{ id: number; title: string; done: boolean; when?: string }[]>([
-    { id: 1, title: 'Reply to client emails', done: true },
-    { id: 2, title: 'Pay electricity bill', done: false },
-    { id: 3, title: 'Buy groceries', done: false },
-    { id: 4, title: 'Call home', done: false },
-  ]);
-  const [title, setTitle] = useState('');
-  const parsed = parseTask(title, DEMO_LISTS, day);
-  const done = tasks.filter((t) => t.done).length;
-  const toggle = (id: number, el: Element) => {
-    const next = tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
-    setTasks(next);
-    if (!next.find((t) => t.id === id)!.done) return;
-    spark(el);
-    if (next.every((t) => t.done)) celebrate();
-  };
-  const add = (e: FormEvent) => {
-    e.preventDefault();
-    if (!parsed.title) return;
-    setTasks([...tasks, { id: Date.now(), title: parsed.title, done: false, when: parsed.found.map((f) => f.label).join(', ') }]);
-    setTitle('');
-  };
+function WeekCard() {
+  const day = today();
   return (
-    <div className="demo">
-      <div className="hero"><Ring value={done / tasks.length} />
-        <span className="grow" role="status"><strong>{done} of {tasks.length} tasks done</strong>
-          <span>{done === tasks.length ? 'That’s everything. Well done.' : `${tasks.length - done} left for today`}</span></span></div>
-      <div className="card">
-        <ul className="rows">{tasks.map((t) => (
-          <li key={t.id} className={t.done ? 'row done' : 'row'}>
-            <Check done={t.done} label={t.title} onToggle={(el) => toggle(t.id, el)} /><div className="grow"><strong><span className="strike">{t.title}</span></strong>{t.when && <small>{t.when}</small>}</div></li>))}</ul>
-        <form className="add-step" onSubmit={add}>
-          <input aria-label="New task" placeholder="Call the bank tomorrow 11am #personal" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Found parsed={parsed} />
-          <button className="icon-button" aria-label="Add task" disabled={!parsed.title}><Icon name="plus" weight={2.4} /></button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-/** Keeps the first task on this device, and opens it in the new task form once the account exists. */
-function FirstTask() {
-  const navigate = useNavigate();
-  const [title, setTitle] = useState('');
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (title.trim()) saved.set('first-task', title.trim());
-    navigate('/signup', { state: title.trim() ? { from: '/new' } : undefined });
-  };
-  return (
-    <section className="first-task">
-      <div className="wrap">
-        <h2>What’s on for today?</h2>
-        <form onSubmit={submit}>
-          <input aria-label="Your first task" placeholder="Write your first task" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <button className="button">Create account</button>
-        </form>
-        <p>We’ll have it ready for you after you sign up.</p>
-      </div>
+    <section className="card">
+      <div className="section-head"><h3>{format(day, { month: 'long', year: 'numeric' })}</h3></div>
+      <div className="week-strip">{weekOf(day).map((d) => <div key={d} className={d === day ? 'now' : undefined}><span>{format(d, { weekday: 'short' })}</span><b>{Number(d.slice(8))}</b></div>)}</div>
+      <ul className="week-tasks"><li><i className="dot list-indigo" /><span className="grow">Update documentation</span><small>4:00 PM</small></li><li><i className="dot list-pink" /><span className="grow">Evening walk</span><small>Any time</small></li></ul>
     </section>
   );
 }

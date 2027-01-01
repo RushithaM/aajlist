@@ -3,23 +3,19 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { api, ApiError, type User } from '../api';
 import { setSession } from '../data';
-import scene from '../welcome.svg?raw';
-import { Icon, TopBar, useSlow } from '../ui';
+import { Brand, Icon, Ring, Scene, TopBar, useSlow } from '../ui';
 
 export function Welcome() {
   return (
     <main className="welcome">
-      <div className="welcome-text">
-        <span className="logo"><Icon name="check" size={30} weight={3} /></span>
-        <h1>Your tasks,<br /><em>all in one place</em></h1>
-        <p>Add what you need to do, plan your day and see what you have finished.</p>
+      <Brand />
+      <div className="welcome-scene" aria-hidden="true">
+        <div className="float one"><Ring value={0.5} /><span><strong>2 of 4 tasks done</strong><small>2 left for today</small></span></div>
+        <div className="float two"><Icon name="flame" size={20} /><strong>5 days in a row</strong></div>
+        <Scene />
       </div>
-      {/* A fixed drawing from this project, never user content. */}
-      <div className="scene" aria-hidden="true" dangerouslySetInnerHTML={{ __html: scene }} />
-      <div className="welcome-actions">
-        <Link className="button dark" to="/signup">Get started <Icon name="arrow" size={20} weight={2.2} /></Link>
-        <p>Already have an account? <Link to="/login">Log in</Link></p>
-      </div>
+      <div><h1>Plan today.<br />Finish today.</h1><p>A clean, calm place for your tasks, your calendar and your progress.</p></div>
+      <div className="welcome-actions"><Link className="button" to="/signup" viewTransition>Create account</Link><Link className="button line-button" to="/login" viewTransition>Log in</Link></div>
     </main>
   );
 }
@@ -42,35 +38,34 @@ function AccountForm({ mode }: { mode: 'login' | 'signup' }) {
   const invalid = (field: string) => (error?.field === field ? { 'aria-invalid': true, 'aria-describedby': 'form-error' } : {});
   const slow = useSlow(submit.isPending);
   return (
-    <main className="full account">
-      <TopBar fallback="/" />
-      <form onSubmit={onSubmit} noValidate>
-        <div>
-          <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
-          <p className="muted">{signup ? 'Your tasks will be on every device you log in to.' : 'Log in to see your tasks.'}</p>
-        </div>
-        {signup && <label>Name<input name="name" autoComplete="name" maxLength={60} {...invalid('name')} /></label>}
-        <label>Email<input name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" {...invalid('email')} /></label>
-        <div className="field">
-          <label htmlFor="password">Password</label>
-          <div className="with-button">
-            <input id="password" name="password" type={visible ? 'text' : 'password'} maxLength={128}
-              autoComplete={signup ? 'new-password' : 'current-password'} {...invalid('password')} />
-            <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
+    <main className="account">
+      <div className="account-side" aria-hidden="true"><Brand /><div><p>Plan today.<br />Finish today.</p><p>Your tasks, your calendar and your progress in one calm place.</p></div><Scene /></div>
+      <div className="account-main">
+        <TopBar fallback="/"><Brand /></TopBar>
+        <div className="account-card"><Scene /></div>
+        <form onSubmit={onSubmit} noValidate>
+          <div>
+            <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
+            <p className="muted">{signup ? 'It takes less than a minute.' : 'Log in to see what’s on for today.'}</p>
           </div>
-          {signup && <small>Use at least 10 characters.</small>}
-        </div>
-        {error && <p className="form-error" id="form-error" role="alert">{error.message}</p>}
-        <button className="button" disabled={submit.isPending}>
-          {submit.isPending ? (signup ? 'Creating account…' : 'Logging in…') : signup ? 'Create account' : 'Log in'}
-        </button>
-        {slow && <p className="muted" role="status">The server is waking up. This can take up to a minute.</p>}
-        <p className="switch-mode">
-          {signup ? 'Already have an account? ' : 'New here? '}
-          <Link to={signup ? '/login' : '/signup'} replace state={state}>{signup ? 'Log in' : 'Create an account'}</Link>
-        </p>
-      </form>
-      <div className="account-scene" aria-hidden="true"><div className="scene" dangerouslySetInnerHTML={{ __html: scene }} /></div>
+          {signup && <label className="field">Name<input className="input" name="name" autoComplete="name" maxLength={60} {...invalid('name')} /></label>}
+          <label className="field">Email<input className="input" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" {...invalid('email')} /></label>
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <div className="with-button">
+              <input className="input" id="password" name="password" type={visible ? 'text' : 'password'} maxLength={128} placeholder={signup ? 'At least 10 characters' : 'Your password'}
+                autoComplete={signup ? 'new-password' : 'current-password'} {...invalid('password')} />
+              <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
+            </div>
+          </div>
+          {error && <p className="form-error" id="form-error" role="alert">{error.message}</p>}
+          <button className="button" disabled={submit.isPending}>
+            {submit.isPending ? (signup ? 'Creating account…' : 'Logging in…') : signup ? 'Create account' : 'Log in'}
+          </button>
+          {slow && <p className="muted" role="status">The server is waking up. This can take up to a minute.</p>}
+          <Link className="switch-mode" to={signup ? '/login' : '/signup'} replace state={state}>{signup ? 'I already have an account' : 'Create an account'}</Link>
+        </form>
+      </div>
     </main>
   );
 }

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, type List, type Priority, type Task } from '../api';
-import { useLists, useSaveTask, useTask, useToday } from '../data';
-import { addDays, dayLabel } from '../dates';
+import { useDesktop, useLists, useRoomy, useSaveTask, useTask, useToday } from '../data';
+import { addDays, dayLabel, earlier, timeLabel } from '../dates';
 import { saved } from '../device';
-import { Choice, Icon, Status, Switch, TopBar, useBack } from '../ui';
+import { Icon, Sheet, Status, Switch, TopBar, useBack } from '../ui';
+import { Tasks, TasksSplit } from './Tasks';
 
 const PRIORITIES: { value: Priority; label: string }[] = [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }];
 const nextHour = () => `${String(Math.min(new Date().getHours() + 1, 23)).padStart(2, '0')}:00`;
@@ -25,8 +26,14 @@ export function EditTask() {
     {lists.data && task ? <Form lists={lists.data} task={task} /> : <Status error={lists.error ?? error} />}
   </Page>;
 }
-const Page = ({ title, fallback, children }: { title: string; fallback: string; children: React.ReactNode }) =>
-  <><TopBar title={title} fallback={fallback} icon="close" />{children}</>;
+/** A page of its own on phones, and a window over the tasks on computers. */
+function Page({ title, fallback, children }: { title: string; fallback: string; children: ReactNode }) {
+  const desktop = useDesktop();
+  const roomy = useRoomy();
+  const back = useBack(fallback);
+  if (!desktop) return <><TopBar title={title} fallback={fallback} icon="close" />{children}</>;
+  return <>{roomy ? <TasksSplit /> : <Tasks />}<Sheet title={title} onClose={back}>{children}</Sheet></>;
+}
 
 function Form({ lists, task, date }: { lists: List[]; task?: Task; date?: string }) {
   const day = useToday();
@@ -34,7 +41,7 @@ function Form({ lists, task, date }: { lists: List[]; task?: Task; date?: string
   const back = useBack('/tasks');
   const save = useSaveTask();
   const picker = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState(task?.title ?? saved.get('first-task') ?? '');
+  const [title, setTitle] = useState(task?.title ?? '');
   const [notes, setNotes] = useState(task?.notes ?? '');
   const [dueDate, setDueDate] = useState(task?.dueDate ?? date ?? day);
   const [dueTime, setDueTime] = useState<string | null>(task?.dueTime ?? null);
@@ -42,9 +49,6 @@ function Form({ lists, task, date }: { lists: List[]; task?: Task; date?: string
   const [listId, setListId] = useState(task?.listId ?? lists.find((l) => l.id === saved.get('last-list'))?.id ?? lists[0]?.id ?? '');
   const [remind, setRemind] = useState(task?.remind ?? true);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
-
-  // Written on the landing page before signing up; used once.
-  useEffect(() => saved.remove('first-task'), []);
 
   const tomorrow = addDays(day, 1);
   const custom = dueDate !== day && dueDate !== tomorrow;
@@ -63,14 +67,14 @@ function Form({ lists, task, date }: { lists: List[]; task?: Task; date?: string
   };
   return (
     <form className="task-form" onSubmit={submit} noValidate>
-      <div className="card name-card">
-        <input aria-label="Task name" placeholder="What do you need to do?" value={title} maxLength={200} autoFocus={!task}
+      <label className="field">Task
+        <input className="input" placeholder="What do you need to do?" value={title} maxLength={200} autoFocus={!task} data-first
           aria-invalid={error?.field === 'title' || undefined} aria-describedby={error ? 'form-error' : undefined}
-          onChange={(e) => { setTitle(e.target.value); setError(null); }} />
-        <textarea aria-label="Notes" placeholder="Add a note (optional)" rows={2} maxLength={5000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </div>
+          onChange={(e) => { setTitle(e.target.value); setError(null); }} /></label>
+      <label className="field">Notes
+        <textarea className="input" placeholder="Anything to remember?" rows={2} maxLength={5000} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       <section>
-        <h2>Date</h2>
+        <h3>Date</h3>
         <div className="choices" role="group" aria-label="Date">
           <button type="button" className="choice" aria-pressed={dueDate === day} onClick={() => setDueDate(day)}>Today</button>
           <button type="button" className="choice" aria-pressed={dueDate === tomorrow} onClick={() => setDueDate(tomorrow)}>Tomorrow</button>
@@ -79,24 +83,24 @@ function Form({ lists, task, date }: { lists: List[]; task?: Task; date?: string
               onClick={() => { try { picker.current?.showPicker(); } catch { /* the browser opens it itself */ } }}
               onChange={(e) => e.target.value && setDueDate(e.target.value)} /></label>
         </div>
-        <div className="card line">
-          <Icon name="clock" />
-          {dueTime === null
-            ? <button type="button" className="add-time" onClick={() => setDueTime(nextHour())}>Add time<span>Optional</span></button>
-            : <><label className="grow" htmlFor="time">Time</label>
-              <input id="time" type="time" value={dueTime} onChange={(e) => e.target.value && setDueTime(e.target.value)} />
-              <button type="button" className="icon-button" aria-label="Remove time" onClick={() => setDueTime(null)}><Icon name="close" size={18} weight={2.4} /></button></>}
-        </div>
       </section>
-      <section><h2>Priority</h2><Choice label="Priority" options={PRIORITIES} value={priority} onChange={setPriority} tone /></section>
-      <section><h2>List</h2><Choice label="List" options={lists.map((l) => ({ value: l.id, label: l.name }))} value={listId} onChange={setListId} /></section>
-      <div className="card line">
-        <span className="grow">{tooLate ? 'Add a time to get a reminder' : dueTime ? 'Remind me 10 minutes before' : 'Remind me that morning at 8:00'}</span>
-        <Switch label="Reminder" on={remind && !tooLate} disabled={tooLate} onChange={setRemind} />
+      <div className="card time-card">
+        <div><span className="tile sage"><Icon name="clock" size={20} /></span>
+          {dueTime === null
+            ? <><span className="grow"><strong>Any time</strong><small>Adding a time is optional</small></span><button type="button" className="button small tint" onClick={() => setDueTime(nextHour())}>Add time</button></>
+            : <><span className="grow"><input type="time" aria-label="Time" value={dueTime} onChange={(e) => e.target.value && setDueTime(e.target.value)} /><small>{remind ? `Reminder at ${timeLabel(earlier(dueTime))}` : 'No reminder'}</small></span>
+              <button type="button" className="button small tint" aria-label="Remove time" onClick={() => setDueTime(null)}>Remove</button></>}</div>
+        <div><span className="tile sand"><Icon name="bell" size={20} /></span><span className="grow"><strong>Remind me</strong><small>{tooLate ? 'Add a time to get a reminder' : dueTime ? '10 minutes before' : 'At 8:00 AM that day'}</small></span>
+          <Switch label="Reminder" on={remind && !tooLate} disabled={tooLate} onChange={setRemind} /></div>
       </div>
-      <div className="form-foot">
+      <section><h3>Priority</h3><div className="priorities" role="group" aria-label="Priority">{PRIORITIES.map((p) => (
+        <button key={p.value} type="button" className={`tone-${p.value}`} aria-pressed={p.value === priority} onClick={() => setPriority(p.value)}>{p.label}</button>))}</div></section>
+      <section><h3>List</h3><div className="choices list-choices" role="group" aria-label="List">{lists.map((l) => (
+        <button key={l.id} type="button" className="choice" aria-pressed={l.id === listId} onClick={() => setListId(l.id)}><i className={`dot list-${l.color}`} />{l.name}</button>))}</div></section>
+      <div className="foot">
         {error && <p className="form-error" id="form-error" role="alert">{error.message}</p>}
-        <button className="button" disabled={save.isPending}>{save.isPending ? 'Saving…' : task ? 'Save changes' : 'Save task'}</button>
+        <button type="button" className="button line-button cancel" onClick={back}>Cancel</button>
+        <button className="button" disabled={save.isPending}>{save.isPending ? 'Saving…' : task ? 'Save changes' : 'Add task'}</button>
       </div>
     </form>
   );

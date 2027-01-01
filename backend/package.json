@@ -11,6 +11,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "sample-data": "tsx --env-file-if-exists=.env scripts/sample-data.ts",
     "test": "vitest run"
   },
   "dependencies": {

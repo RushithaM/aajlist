@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient, useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { api, ApiError, type List, type Stat, type Task, type TaskInput, type User } from './api';
-import { today } from './dates';
+import { addDays, streak, today, weekOf, type Day } from './dates';
 import { saved } from './device';
 import { toast } from './ui';
 
@@ -106,7 +106,7 @@ const watch = (query: string) => {
   return () => useSyncExternalStore(subscribe, () => media.matches);
 };
 export const useDesktop = watch('(min-width: 960px)');
-/** The week in seven columns, and a task beside the list, need more room than the rest. */
+/** A task beside the list needs more room than the rest. */
 export const useRoomy = watch('(min-width: 1200px)');
 
 /** The current day, which moves on by itself when the app stays open past midnight. */
@@ -120,3 +120,38 @@ export function useToday() {
   }, []);
   return day;
 }
+
+/** Everything the home, progress and profile screens count, worked out in one place. */
+export function useSummary(day: Day) {
+  const tasks = useTasks().data;
+  const stats = useStats().data;
+  return useMemo(() => {
+    const perDay = new Map<Day, number>();
+    for (const s of stats ?? []) perDay.set(s.day, (perDay.get(s.day) ?? 0) + s.count);
+    const finished = new Set(perDay.keys());
+    const sum = (days: Day[]) => days.reduce((n, d) => n + (perDay.get(d) ?? 0), 0);
+    const week = weekOf(day);
+    const weekTotal = sum(week);
+    const open = tasks?.filter((t) => !t.completedAt) ?? [];
+    const due = (tasks?.filter((t) => t.dueDate === day) ?? []).sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt));
+    const done = due.filter((t) => t.completedAt).length;
+    const weekdays = Array<number>(7).fill(0);
+    for (const [d, n] of perDay) weekdays[week.findIndex((w) => new Date(`${w}T12:00`).getDay() === new Date(`${d}T12:00`).getDay())]! += n;
+    return {
+      open, due, done, left: due.length - done, share: due.length ? done / due.length : 0,
+      overdue: open.filter((t) => t.dueDate < day),
+      perDay, sum, week, weekTotal,
+      // Compared with the same number of days, so Monday is not measured against a whole week.
+      change: weekTotal - sum(week.filter((d) => d <= day).map((d) => addDays(d, -7))),
+      streak: streak(finished, day),
+      best: [...finished].reduce((top, d) => Math.max(top, finished.has(addDays(d, 1)) ? 0 : streak(finished, d)), 0),
+      total: [...perDay.values()].reduce((a, b) => a + b, 0),
+      first: [...finished].sort()[0],
+      busiest: finished.size ? week[weekdays.indexOf(Math.max(...weekdays))] : undefined,
+    };
+  }, [tasks, stats, day]);
+}
+export type Summary = ReturnType<typeof useSummary>;
+export const doneLabel = (s: Summary) => (s.due.length ? `${s.done} of ${s.due.length} ${s.due.length === 1 ? 'task' : 'tasks'} done` : 'Nothing due today');
+export const leftLabel = (s: Summary) => (!s.due.length ? 'Add a task or enjoy the day' : s.left ? `${s.left} left for today` : 'All done for today');
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

@@ -13,6 +13,7 @@ import { TaskDetail } from './screens/TaskDetail';
 import { EditTask, NewTask } from './screens/TaskForm';
 import { Tasks, TasksSplit } from './screens/Tasks';
 import { Palette, useKeys } from './quick';
+import { openSearch } from './search';
 import { Sidebar } from './Sidebar';
 import { Status, Tabs, Toasts } from './ui';
 
@@ -58,17 +59,19 @@ function SignedIn({ user }: { user: User }) {
     const open = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setSearching((on) => !on); }
     };
+    const show = () => setSearching(true);
     addEventListener('keydown', open);
-    return () => removeEventListener('keydown', open);
+    addEventListener('open-search', show);
+    return () => { removeEventListener('keydown', open); removeEventListener('open-search', show); };
   }, []);
   useKeys({
     n: () => { const box = document.querySelector<HTMLInputElement>('[data-quick]'); if (box) box.focus(); else navigate('/new', { viewTransition: true }); },
-    '/': () => setSearching(true),
+    '/': openSearch,
   });
   const landing = <Navigate to={state?.from ?? '/'} replace />;
   return (
     <>
-    {desktop && <Sidebar name={user.name} onSearch={() => setSearching(true)} />}
+    {desktop && <Sidebar />}
     {searching && <Palette onClose={() => setSearching(false)} />}
     <Routes>
       <Route element={<><main><Outlet /></main>{!desktop && <Tabs />}</>}>
@@ -76,13 +79,13 @@ function SignedIn({ user }: { user: User }) {
         {roomy ? <Route path="/tasks/:id?" element={<TasksSplit />} /> : <Route path="/tasks" element={<Tasks />} />}
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/profile" element={<Profile user={user} />} />
+        <Route path="/lists" element={<Lists />} />
       </Route>
       <Route element={<main className="full"><Outlet /></main>}>
         <Route path="/new" element={<NewTask />} />
         {!roomy && <Route path="/tasks/:id" element={<TaskDetail />} />}
         <Route path="/tasks/:id/edit" element={<EditTask />} />
         <Route path="/progress" element={<Progress />} />
-        <Route path="/lists" element={<Lists />} />
         <Route path="/install" element={<Install />} />
       </Route>
       <Route path="/login" element={landing} />

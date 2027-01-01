@@ -15,7 +15,7 @@ export const getTheme = () => (saved.get('theme') ?? 'light') as Theme;
 export function applyTheme(theme = getTheme()) {
   const dark = theme === 'dark' || (theme === 'system' && darkMode.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0F1222' : '#F6F7FC');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#131814' : '#F6F9F5');
 }
 /** Opens the new theme as a circle from the button that was pressed. */
 export async function switchTheme(from?: Element) {

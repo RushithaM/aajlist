@@ -89,7 +89,7 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
        ), l AS (
          INSERT INTO lists (user_id, name, color, position)
          SELECT u.id, v.name, v.color, v.position
-         FROM u, (VALUES ('Work', 'indigo', 0), ('Personal', 'amber', 1), ('Health', 'green', 2)) AS v(name, color, position)
+         FROM u, (VALUES ('Work', 'indigo', 0), ('Personal', 'amber', 1), ('Health', 'pink', 2)) AS v(name, color, position)
        )
        SELECT id FROM u`,
       [body.email, body.name, await hashPassword(body.password), body.timezone]);

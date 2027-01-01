@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -174,5 +175,24 @@ describe('reminders', () => {
     expect((await sub('https://fcm.googleapis.com/fcm/send/abc')).status).toBe(204);
     for (const bad of ['https://169.254.169.254/latest', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.example/x', 'https://evilpush.apple.com/x', 'https://fcm.googleapis.com:8443/x'])
       expect((await sub(bad)).status).toBe(400);
+  });
+});
+
+describe('sample data', () => {
+  const fill = (email: string) => db.exec(readFileSync(new URL('../scripts/sample-data.sql', import.meta.url), 'utf8').replace('{{email}}', email));
+  it('fills one empty account and leaves everyone else alone', async () => {
+    const p = await person(), other = await person();
+    await fill(p.email);
+    const tasks = (await call('GET', '/api/tasks', undefined, p.cookie)).body;
+    expect(tasks.find((t: any) => t.title === 'Update documentation').steps).toHaveLength(3);
+    const stats = (await call('GET', '/api/stats', undefined, p.cookie)).body;
+    expect(new Set(stats.slice(-20).map((s: any) => s.day)).size).toBeGreaterThan(4);
+    expect((await call('GET', '/api/tasks', undefined, other.cookie)).body).toEqual([]);
+  });
+  it('refuses an account with tasks, or none at all', async () => {
+    const p = await person();
+    await call('POST', '/api/tasks', { title: 'Mine', listId: p.lists[0].id, dueDate: '2027-01-01' }, p.cookie);
+    await expect(fill(p.email)).rejects.toThrow(/already has tasks/);
+    await expect(fill('nobody@example.com')).rejects.toThrow(/No account/);
   });
 });
