@@ -357,7 +357,7 @@ dialog .dialog-actions { margin-top: 20px; }
   .side-profile > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side-profile .avatar { width: 40px; height: 40px; }
   .app:not(.signed-out) main { min-width: 0; padding: 28px clamp(28px, 4vw, 64px) 56px; }
-  .app:not(.signed-out) main > * { width: 100%; max-width: 1120px; margin-inline: auto; }
+  .app:not(.signed-out) main > :not(dialog) { width: 100%; max-width: 1120px; margin-inline: auto; }
   main .stack, main.full .stack, .agenda, .profile-head + .stack { padding-inline: 0; }
   main > .stack { padding-top: 12px; }
   .row:hover { background: linear-gradient(var(--ground), var(--ground)) content-box; }
